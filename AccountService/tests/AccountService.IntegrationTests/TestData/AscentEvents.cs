@@ -55,6 +55,16 @@ internal static class AscentEvents
         OccurredAtUtc = DateTime.UtcNow
     };
 
+    public static PeakUpdated PeakUpdated(Guid peakId, string name, int altitudeMeters) => new()
+    {
+        MessageId = Guid.CreateVersion7(),
+        PeakId = peakId,
+        Name = name,
+        AltitudeM = altitudeMeters,
+        CountryCode = "US",
+        OccurredAtUtc = DateTime.UtcNow
+    };
+
     public static PeakRenamed Renamed(Guid peakId, string name, int altitudeMeters) => new()
     {
         MessageId = Guid.CreateVersion7(),
