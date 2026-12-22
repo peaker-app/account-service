@@ -109,6 +109,22 @@ public sealed class GetPublicProfileByIdQueryHandlerTests
     }
 
     [Fact]
+    public async Task Handle_TheRequesterBlockedTheOwner_ReturnsTheBlockedCard()
+    {
+        Guid blocker = Guid.CreateVersion7();
+        _profileRepository.GetByUserIdAsync(TargetUserId, Arg.Any<CancellationToken>())
+            .Returns(ProfileFactory.For(TargetUserId, "hiker"));
+        _relationshipDirectory.GetAsync(blocker, TargetUserId, Arg.Any<CancellationToken>())
+            .Returns(new ProfileRelationship(Follows: false, Blocked: true, BlockedByViewer: true));
+
+        Result<PublicProfileResponse> result = await _handler.Handle(
+            new GetPublicProfileByIdQuery(TargetUserId, blocker), CancellationToken.None);
+
+        result.Value.Should().BeEquivalentTo(new { BlockedByViewer = true, Bio = (string?)null, Stats = (object?)null, CountryCode = (string?)null });
+        result.Value.Slug.Should().Be("hiker");
+    }
+
+    [Fact]
     public async Task Handle_PublicProfileWithABlockedRequester_ReturnsNotFound()
     {
         Guid blocked = Guid.CreateVersion7();

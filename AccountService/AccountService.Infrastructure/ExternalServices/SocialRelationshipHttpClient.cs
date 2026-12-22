@@ -27,7 +27,7 @@ internal sealed class SocialRelationshipHttpClient(
 
             return relationship is null
                 ? Result.Failure<ProfileRelationship>(ProfileErrors.RelationshipDirectoryUnavailable)
-                : new ProfileRelationship(relationship.Follows, relationship.Blocked);
+                : new ProfileRelationship(relationship.Follows, relationship.Blocked, relationship.BlockedByViewer);
         }
         catch (Exception exception) when (IsUnavailable(exception))
         {

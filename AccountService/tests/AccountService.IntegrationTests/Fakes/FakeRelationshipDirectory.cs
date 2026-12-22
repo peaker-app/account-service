@@ -9,14 +9,16 @@ internal sealed class FakeRelationshipDirectory : IRelationshipDirectory
 {
     private readonly ConcurrentDictionary<(Guid Viewer, Guid Owner), bool> _follows = new();
     private readonly ConcurrentDictionary<(Guid Viewer, Guid Owner), bool> _blocks = new();
+    private readonly ConcurrentDictionary<(Guid Blocker, Guid Blocked), bool> _blockers = new();
     private readonly ConcurrentDictionary<Guid, bool> _unreachableOwners = new();
 
     public void Follow(Guid viewerId, Guid ownerId) => _follows[(viewerId, ownerId)] = true;
 
-    public void Block(Guid firstUserId, Guid secondUserId)
+    public void Block(Guid blockerId, Guid blockedId)
     {
-        _blocks[(firstUserId, secondUserId)] = true;
-        _blocks[(secondUserId, firstUserId)] = true;
+        _blocks[(blockerId, blockedId)] = true;
+        _blocks[(blockedId, blockerId)] = true;
+        _blockers[(blockerId, blockedId)] = true;
     }
 
     public void MakeUnreachableFor(Guid ownerId) => _unreachableOwners[ownerId] = true;
@@ -26,7 +28,8 @@ internal sealed class FakeRelationshipDirectory : IRelationshipDirectory
             ? Result.Failure<ProfileRelationship>(ProfileErrors.RelationshipDirectoryUnavailable)
             : Result.Success(new ProfileRelationship(
                 _follows.ContainsKey((viewerId, ownerId)),
-                _blocks.ContainsKey((viewerId, ownerId)))));
+                _blocks.ContainsKey((viewerId, ownerId)),
+                _blockers.ContainsKey((viewerId, ownerId)))));
 
     public Task<Result<IReadOnlySet<Guid>>> FindBlockedAsync(
         Guid viewerId,
