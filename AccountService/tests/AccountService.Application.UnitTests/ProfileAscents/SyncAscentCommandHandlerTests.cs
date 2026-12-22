@@ -70,7 +70,7 @@ public sealed class SyncAscentCommandHandlerTests
     [Fact]
     public async Task Handle_WithUnknownVisibility_ReturnsVisibilityInvalid()
     {
-        Result result = await _handler.Handle(Command("FollowersOnly"), CancellationToken.None);
+        Result result = await _handler.Handle(Command("Unlisted"), CancellationToken.None);
 
         result.Error.Should().Be(ProfileAscentErrors.VisibilityInvalid);
     }
