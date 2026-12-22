@@ -134,7 +134,8 @@ public sealed class ProfilesController(ISender sender, IUserContext userContext)
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Search([FromQuery] SearchProfilesRequest request, CancellationToken cancellationToken)
     {
-        Result<PagedResult<ProfileCardResponse>> result = await sender.Send(request.ToQuery(), cancellationToken);
+        Result<PagedResult<ProfileCardResponse>> result = await sender.Send(
+            request.ToQuery(CurrentUserOrNull), cancellationToken);
 
         return result.ToActionResult(paged => Ok(paged.ToPagedResponse()));
     }

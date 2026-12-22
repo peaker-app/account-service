@@ -9,29 +9,36 @@ internal sealed class PublicProfileComposer(
     IRelationshipDirectory relationshipDirectory,
     IAvatarUrlSigner avatarUrlSigner)
 {
-    public async Task<PublicProfileResponse> ComposeAsync(
+    public async Task<Result<PublicProfileResponse>> ComposeAsync(
         Profile profile,
         Guid? requesterId,
         CancellationToken cancellationToken)
     {
-        bool fullyVisible = profile.IsVisibleTo(requesterId)
-            || await IsFollowerAsync(profile, requesterId, cancellationToken);
+        ProfileRelationship relationship = await ResolveRelationshipAsync(profile, requesterId, cancellationToken);
 
-        return fullyVisible
+        if (relationship.Blocked)
+        {
+            return Result.Failure<PublicProfileResponse>(ProfileErrors.NotFound(profile.UserId));
+        }
+
+        return profile.IsVisibleTo(requesterId) || relationship.Follows
             ? profile.ToPublicResponse(avatarUrlSigner)
             : profile.ToClosedCardResponse(avatarUrlSigner);
     }
 
-    private async Task<bool> IsFollowerAsync(Profile profile, Guid? requesterId, CancellationToken cancellationToken)
+    private async Task<ProfileRelationship> ResolveRelationshipAsync(
+        Profile profile,
+        Guid? requesterId,
+        CancellationToken cancellationToken)
     {
-        if (!profile.NeedsFollowerCheckFor(requesterId))
+        if (!profile.NeedsRelationshipCheckFor(requesterId))
         {
-            return false;
+            return ProfileRelationship.Stranger;
         }
 
-        Result<bool> follows = await relationshipDirectory.FollowsAsync(
+        Result<ProfileRelationship> relationship = await relationshipDirectory.GetAsync(
             requesterId!.Value, profile.UserId, cancellationToken);
 
-        return follows.IsSuccess && follows.Value;
+        return relationship.IsSuccess ? relationship.Value : ProfileRelationship.Stranger;
     }
 }

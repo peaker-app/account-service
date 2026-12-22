@@ -1,3 +1,3 @@
 namespace AccountService.Infrastructure.ExternalServices;
 
-internal sealed record RelationshipResource(bool Follows);
+internal sealed record RelationshipResource(Guid OwnerId, bool Follows, bool Blocked);

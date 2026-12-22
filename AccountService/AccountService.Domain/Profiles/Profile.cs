@@ -48,8 +48,8 @@ public sealed class Profile : AggregateRoot
     public bool IsVisibleTo(Guid? requesterId) =>
         Visibility is ProfileVisibility.Public || requesterId == UserId;
 
-    public bool NeedsFollowerCheckFor(Guid? requesterId) =>
-        requesterId.HasValue && !IsVisibleTo(requesterId);
+    public bool NeedsRelationshipCheckFor(Guid? requesterId) =>
+        requesterId.HasValue && requesterId != UserId;
 
     public void Republish() => RaiseUpdated();
 
