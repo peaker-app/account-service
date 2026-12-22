@@ -9,4 +9,5 @@ public sealed record PublicProfileResponse(
     string? Bio,
     string? AvatarUrl,
     string? CountryCode,
-    ProfileStatsResponse Stats);
+    string Visibility,
+    ProfileStatsResponse? Stats);

@@ -2,6 +2,7 @@ using AccountService.Application.Abstractions;
 using AccountService.Application.Profiles.GetMyProfile;
 using AccountService.Application.Profiles.GetMyStats;
 using AccountService.Application.Profiles.GetPublicProfile;
+using AccountService.Application.Profiles.SearchProfiles;
 using AccountService.Domain.Profiles;
 
 namespace AccountService.Application.Profiles.Mappings;
@@ -33,7 +34,27 @@ internal static class ProfileMappings
         profile.Bio,
         profile.SignAvatarUrl(signer),
         profile.CountryCode?.Value,
+        profile.Visibility.ToString(),
         profile.Stats.Public.ToResponse());
+
+    public static PublicProfileResponse ToClosedCardResponse(this Profile profile, IAvatarUrlSigner signer) => new(
+        profile.UserId,
+        profile.DisplayName.Value,
+        profile.Slug.Value,
+        Bio: null,
+        profile.SignAvatarUrl(signer),
+        CountryCode: null,
+        profile.Visibility.ToString(),
+        Stats: null);
+
+    public static ProfileCardResponse ToCardResponse(this ProfileCardRow row, IAvatarUrlSigner signer) => new(
+        row.UserId,
+        row.DisplayName,
+        row.Slug,
+        row.AvatarPublicId is null
+            ? null
+            : signer.Sign(row.AvatarPublicId, AvatarDeliveryLifetime.For(row.Visibility)),
+        row.Visibility.ToString());
 
     public static string? SignAvatarUrl(this Profile profile, IAvatarUrlSigner signer) =>
         profile.Avatar is null

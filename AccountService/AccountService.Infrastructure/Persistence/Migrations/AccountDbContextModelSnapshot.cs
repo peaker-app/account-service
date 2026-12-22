@@ -158,6 +158,9 @@ namespace AccountService.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DisplayName")
+                        .HasDatabaseName("ix_profiles_display_name");
+
                     b.HasIndex("Slug")
                         .IsUnique()
                         .HasDatabaseName("ux_profiles_slug");

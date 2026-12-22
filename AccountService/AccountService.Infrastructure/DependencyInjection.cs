@@ -32,6 +32,7 @@ public static class DependencyInjection
         services.AddPersistence(configuration);
         services.AddImageStorage(configuration);
         services.AddPeakCatalog(configuration);
+        services.AddRelationshipDirectory(configuration);
         services.AddEventBus(configuration, new EventBusRegistration("account", bus =>
         {
             bus.AddConsumer<UserRegisteredConsumer>();
@@ -82,6 +83,7 @@ public static class DependencyInjection
         services.AddScoped<IProfileAscentRepository, ProfileAscentRepository>();
         services.AddScoped<ICollectionRepository, CollectionRepository>();
         services.AddScoped<ICollectionReader, CollectionReader>();
+        services.AddScoped<IProfileSearchReader, ProfileSearchReader>();
         services.AddScoped<IDomainEventHandler<ProfileUpdatedDomainEvent>, ProfileUpdatedDomainEventHandler>();
         services.AddScoped<IDomainEventHandler<ProfileAvatarReplacedDomainEvent>, ProfileAvatarReplacedDomainEventHandler>();
         services.AddScoped<IDomainEventHandler<ProfileAvatarStoredDomainEvent>, ProfileAvatarStoredDomainEventHandler>();
@@ -119,6 +121,26 @@ public static class DependencyInjection
         services.AddScoped<IPeakCatalog>(provider => new CachingPeakCatalog(
             provider.GetRequiredService<PeakCatalogHttpClient>(),
             provider.GetRequiredService<IMemoryCache>()));
+    }
+
+    private static void AddRelationshipDirectory(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<RelationshipDirectoryOptions>()
+            .Bind(configuration.GetSection(RelationshipDirectoryOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddHttpClient<IRelationshipDirectory, SocialRelationshipHttpClient>(ConfigureRelationshipDirectory)
+            .AddStandardResilienceHandler();
+    }
+
+    private static void ConfigureRelationshipDirectory(IServiceProvider provider, HttpClient client)
+    {
+        RelationshipDirectoryOptions options =
+            provider.GetRequiredService<IOptions<RelationshipDirectoryOptions>>().Value;
+
+        client.BaseAddress = options.BaseAddress;
+        client.Timeout = options.RequestTimeout;
     }
 
     private static void ConfigurePeakCatalog(IServiceProvider provider, HttpClient client)
