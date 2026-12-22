@@ -61,29 +61,28 @@ public sealed class ProfileTests
     }
 
     [Fact]
-    public void NeedsFollowerCheckFor_PrivateProfileAndAnotherUser_IsTrue()
+    public void NeedsRelationshipCheckFor_AnotherUser_IsTrueEvenForAPublicProfile()
+    {
+        Profile profile = ProfileMother.Create();
+
+        profile.NeedsRelationshipCheckFor(Guid.CreateVersion7()).Should().BeTrue();
+    }
+
+    [Fact]
+    public void NeedsRelationshipCheckFor_Anonymous_IsFalse()
     {
         Profile profile = ProfileMother.Create();
         profile.UpdateDetails(ProfileMother.Details(visibility: ProfileVisibility.Private));
 
-        profile.NeedsFollowerCheckFor(Guid.CreateVersion7()).Should().BeTrue();
+        profile.NeedsRelationshipCheckFor(null).Should().BeFalse();
     }
 
     [Fact]
-    public void NeedsFollowerCheckFor_PrivateProfileAndAnonymous_IsFalse()
-    {
-        Profile profile = ProfileMother.Create();
-        profile.UpdateDetails(ProfileMother.Details(visibility: ProfileVisibility.Private));
-
-        profile.NeedsFollowerCheckFor(null).Should().BeFalse();
-    }
-
-    [Fact]
-    public void NeedsFollowerCheckFor_PublicProfile_IsFalse()
+    public void NeedsRelationshipCheckFor_TheOwner_IsFalse()
     {
         Profile profile = ProfileMother.Create();
 
-        profile.NeedsFollowerCheckFor(Guid.CreateVersion7()).Should().BeFalse();
+        profile.NeedsRelationshipCheckFor(profile.UserId).Should().BeFalse();
     }
 
     [Fact]

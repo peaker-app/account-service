@@ -136,6 +136,24 @@ public sealed class PublicProfileEndpointsTests(AccountServiceApiFactory factory
     }
 
     [Fact]
+    public async Task GetPublicProfileBySlug_BlockedInEitherDirection_Returns404ButStaysOpenToAnonymous()
+    {
+        Guid userId = ApiTestHelpers.NewUserId();
+        Guid blockedId = ApiTestHelpers.NewUserId();
+        string username = ApiTestHelpers.UniqueUsername();
+        await _factory.SeedProfileAsync(userId, username);
+        _factory.RelationshipDirectory.Block(userId, blockedId);
+        string slug = (await _factory.CreateClient().GetFromJsonAsync<PublicProfileResponse>($"/api/profiles/{userId}"))!.Slug;
+        using HttpClient blocked = _factory.CreateAuthenticatedClient(blockedId);
+
+        using HttpResponseMessage asBlocked = await blocked.GetAsync($"/api/profiles/by-slug/{slug}");
+        using HttpResponseMessage asAnonymous = await _factory.CreateClient().GetAsync($"/api/profiles/by-slug/{slug}");
+
+        asBlocked.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        asAnonymous.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task GetPublicProfile_PrivateProfile_ReturnsToOwner()
     {
         Guid userId = ApiTestHelpers.NewUserId();

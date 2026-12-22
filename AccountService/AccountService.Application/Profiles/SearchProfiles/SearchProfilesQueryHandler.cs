@@ -9,32 +9,51 @@ namespace AccountService.Application.Profiles.SearchProfiles;
 
 internal sealed class SearchProfilesQueryHandler(
     IProfileSearchReader searchReader,
+    IRelationshipDirectory relationshipDirectory,
     IAvatarUrlSigner avatarUrlSigner) : IQueryHandler<SearchProfilesQuery, PagedResult<ProfileCardResponse>>
 {
     public async Task<Result<PagedResult<ProfileCardResponse>>> Handle(
         SearchProfilesQuery query,
         CancellationToken cancellationToken)
     {
-        string term = query.Term?.Trim() ?? string.Empty;
+        Result valid = Validate(query);
 
-        if (term.Length is < ProfileSearch.MinTermLength or > ProfileSearch.MaxTermLength)
+        if (valid.IsFailure)
         {
-            return Result.Failure<PagedResult<ProfileCardResponse>>(ProfileErrors.SearchQueryInvalid);
+            return Result.Failure<PagedResult<ProfileCardResponse>>(valid.Error);
         }
 
-        Result page = query.Page.Validate();
-
-        if (page.IsFailure)
-        {
-            return Result.Failure<PagedResult<ProfileCardResponse>>(page.Error);
-        }
-
-        PagedResult<ProfileCardRow> rows = await searchReader.SearchAsync(term, query.Page, cancellationToken);
+        PagedResult<ProfileCardRow> rows = await searchReader.SearchAsync(TermOf(query), query.Page, cancellationToken);
+        IReadOnlySet<Guid> blocked = await FindBlockedAsync(query.RequesterId, rows.Items, cancellationToken);
 
         return new PagedResult<ProfileCardResponse>(
-            [.. rows.Items.Select(row => row.ToCardResponse(avatarUrlSigner))],
+            [.. rows.Items.Where(row => !blocked.Contains(row.UserId)).Select(row => row.ToCardResponse(avatarUrlSigner))],
             rows.Page,
             rows.Size,
             rows.TotalCount);
+    }
+
+    private static string TermOf(SearchProfilesQuery query) => query.Term?.Trim() ?? string.Empty;
+
+    private static Result Validate(SearchProfilesQuery query) =>
+        TermOf(query).Length is < ProfileSearch.MinTermLength or > ProfileSearch.MaxTermLength
+            ? Result.Failure(ProfileErrors.SearchQueryInvalid)
+            : query.Page.Validate();
+
+    private async Task<IReadOnlySet<Guid>> FindBlockedAsync(
+        Guid? requesterId,
+        IReadOnlyList<ProfileCardRow> rows,
+        CancellationToken cancellationToken)
+    {
+        Guid[] others = [.. rows.Select(row => row.UserId).Where(userId => userId != requesterId)];
+
+        if (requesterId is not { } viewerId || others.Length == 0)
+        {
+            return new HashSet<Guid>();
+        }
+
+        Result<IReadOnlySet<Guid>> blocked = await relationshipDirectory.FindBlockedAsync(viewerId, others, cancellationToken);
+
+        return blocked.IsSuccess ? blocked.Value : new HashSet<Guid>();
     }
 }

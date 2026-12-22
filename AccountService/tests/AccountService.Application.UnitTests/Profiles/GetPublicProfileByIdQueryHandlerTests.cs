@@ -52,7 +52,7 @@ public sealed class GetPublicProfileByIdQueryHandlerTests
 
         await _handler.Handle(new GetPublicProfileByIdQuery(TargetUserId, RequesterId: null), CancellationToken.None);
 
-        await _relationshipDirectory.DidNotReceiveWithAnyArgs().FollowsAsync(default, default, default);
+        await _relationshipDirectory.DidNotReceiveWithAnyArgs().GetAsync(default, default, default);
     }
 
     [Fact]
@@ -60,7 +60,8 @@ public sealed class GetPublicProfileByIdQueryHandlerTests
     {
         Guid stranger = Guid.CreateVersion7();
         _profileRepository.GetByUserIdAsync(TargetUserId, Arg.Any<CancellationToken>()).Returns(PrivateProfile());
-        _relationshipDirectory.FollowsAsync(stranger, TargetUserId, Arg.Any<CancellationToken>()).Returns(false);
+        _relationshipDirectory.GetAsync(stranger, TargetUserId, Arg.Any<CancellationToken>())
+            .Returns(ProfileRelationship.Stranger);
 
         Result<PublicProfileResponse> result = await _handler.Handle(
             new GetPublicProfileByIdQuery(TargetUserId, stranger), CancellationToken.None);
@@ -73,7 +74,8 @@ public sealed class GetPublicProfileByIdQueryHandlerTests
     {
         Guid follower = Guid.CreateVersion7();
         _profileRepository.GetByUserIdAsync(TargetUserId, Arg.Any<CancellationToken>()).Returns(PrivateProfile());
-        _relationshipDirectory.FollowsAsync(follower, TargetUserId, Arg.Any<CancellationToken>()).Returns(true);
+        _relationshipDirectory.GetAsync(follower, TargetUserId, Arg.Any<CancellationToken>())
+            .Returns(new ProfileRelationship(Follows: true, Blocked: false));
 
         Result<PublicProfileResponse> result = await _handler.Handle(
             new GetPublicProfileByIdQuery(TargetUserId, follower), CancellationToken.None);
@@ -86,8 +88,8 @@ public sealed class GetPublicProfileByIdQueryHandlerTests
     {
         Guid follower = Guid.CreateVersion7();
         _profileRepository.GetByUserIdAsync(TargetUserId, Arg.Any<CancellationToken>()).Returns(PrivateProfile());
-        _relationshipDirectory.FollowsAsync(follower, TargetUserId, Arg.Any<CancellationToken>())
-            .Returns(Result.Failure<bool>(ProfileErrors.RelationshipDirectoryUnavailable));
+        _relationshipDirectory.GetAsync(follower, TargetUserId, Arg.Any<CancellationToken>())
+            .Returns(Result.Failure<ProfileRelationship>(ProfileErrors.RelationshipDirectoryUnavailable));
 
         Result<PublicProfileResponse> result = await _handler.Handle(
             new GetPublicProfileByIdQuery(TargetUserId, follower), CancellationToken.None);
@@ -104,6 +106,46 @@ public sealed class GetPublicProfileByIdQueryHandlerTests
             new GetPublicProfileByIdQuery(TargetUserId, TargetUserId), CancellationToken.None);
 
         result.Value.Stats.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task Handle_PublicProfileWithABlockedRequester_ReturnsNotFound()
+    {
+        Guid blocked = Guid.CreateVersion7();
+        _profileRepository.GetByUserIdAsync(TargetUserId, Arg.Any<CancellationToken>())
+            .Returns(ProfileFactory.For(TargetUserId, "hiker"));
+        _relationshipDirectory.GetAsync(blocked, TargetUserId, Arg.Any<CancellationToken>())
+            .Returns(new ProfileRelationship(Follows: false, Blocked: true));
+
+        Result<PublicProfileResponse> result = await _handler.Handle(
+            new GetPublicProfileByIdQuery(TargetUserId, blocked), CancellationToken.None);
+
+        result.Error.Type.Should().Be(ErrorType.NotFound);
+    }
+
+    [Fact]
+    public async Task Handle_PublicProfileWithTheDirectoryDown_ServesTheFullProfile()
+    {
+        Guid requester = Guid.CreateVersion7();
+        _profileRepository.GetByUserIdAsync(TargetUserId, Arg.Any<CancellationToken>())
+            .Returns(ProfileFactory.For(TargetUserId, "hiker"));
+        _relationshipDirectory.GetAsync(requester, TargetUserId, Arg.Any<CancellationToken>())
+            .Returns(Result.Failure<ProfileRelationship>(ProfileErrors.RelationshipDirectoryUnavailable));
+
+        Result<PublicProfileResponse> result = await _handler.Handle(
+            new GetPublicProfileByIdQuery(TargetUserId, requester), CancellationToken.None);
+
+        result.Value.Stats.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task Handle_OwnProfile_NeverAsksTheDirectory()
+    {
+        _profileRepository.GetByUserIdAsync(TargetUserId, Arg.Any<CancellationToken>()).Returns(PrivateProfile());
+
+        await _handler.Handle(new GetPublicProfileByIdQuery(TargetUserId, TargetUserId), CancellationToken.None);
+
+        await _relationshipDirectory.DidNotReceiveWithAnyArgs().GetAsync(default, default, default);
     }
 
     [Fact]

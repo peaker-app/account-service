@@ -49,6 +49,23 @@ public sealed class ProfileSearchEndpointsTests(AccountServiceApiFactory factory
     }
 
     [Fact]
+    public async Task Search_WithASession_LeavesOutWhoeverIsBlockedWithTheRequester()
+    {
+        string tag = UniqueTag();
+        Guid blocked = await SeedNamedProfileAsync($"Bloqueada {tag}", "Public");
+        Guid visible = await SeedNamedProfileAsync($"Visible {tag}", "Public");
+        Guid requester = ApiTestHelpers.NewUserId();
+        _factory.RelationshipDirectory.Block(requester, blocked);
+        using HttpClient client = _factory.CreateAuthenticatedClient(requester);
+
+        PagedResponse<ProfileCardResponse>? withSession = await SearchAsync(client, tag);
+        PagedResponse<ProfileCardResponse>? anonymous = await SearchAsync(_factory.CreateClient(), tag);
+
+        withSession!.Items.Select(card => card.UserId).Should().Equal(visible);
+        anonymous!.Items.Select(card => card.UserId).Should().BeEquivalentTo([blocked, visible]);
+    }
+
+    [Fact]
     public async Task Search_WithoutMatches_ReturnsAnEmptyPage()
     {
         using HttpClient anonymous = _factory.CreateClient();
