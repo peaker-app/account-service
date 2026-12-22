@@ -10,6 +10,7 @@ using AccountService.Infrastructure.Persistence;
 using Common.Application.Abstractions;
 using Common.Contracts.Users;
 using Common.Domain.Results;
+using Common.Infrastructure.Persistence.Outbox;
 using MassTransit;
 using MediatR;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -44,6 +45,8 @@ public sealed class AccountServiceApiFactory : WebApplicationFactory<Program>, I
     internal FakeAvatarAssetInventory AvatarAssetInventory { get; } = new();
 
     internal FakePeakCatalog PeakCatalog { get; } = new();
+
+    internal FakeRelationshipDirectory RelationshipDirectory { get; } = new();
 
     public HttpClient CreateAuthenticatedClient(Guid userId)
     {
@@ -82,6 +85,17 @@ public sealed class AccountServiceApiFactory : WebApplicationFactory<Program>, I
         {
             throw new InvalidOperationException($"No se pudo sembrar el perfil: {result.Error.Code}.");
         }
+    }
+
+    public async Task<int> CountProfileUpdatedOutboxMessagesAsync(Guid userId)
+    {
+        await using AsyncServiceScope scope = Services.CreateAsyncScope();
+        AccountDbContext context = scope.ServiceProvider.GetRequiredService<AccountDbContext>();
+        string userIdText = userId.ToString();
+
+        return await context.Set<OutboxMessage>()
+            .AsNoTracking()
+            .CountAsync(message => message.Type.Contains("ProfileUpdated") && message.Content.Contains(userIdText));
     }
 
     public async Task PublishUserRegisteredAsync(UserRegistered message)
@@ -292,6 +306,9 @@ public sealed class AccountServiceApiFactory : WebApplicationFactory<Program>, I
             services.RemoveAll<IPeakCatalog>();
             services.AddSingleton<IPeakCatalog>(PeakCatalog);
 
+            services.RemoveAll<IRelationshipDirectory>();
+            services.AddSingleton<IRelationshipDirectory>(RelationshipDirectory);
+
             services.Configure<JwtBearerOptions>(
                 JwtBearerDefaults.AuthenticationScheme, ConfigureTestJwtBearer);
         });
@@ -338,7 +355,8 @@ public sealed class AccountServiceApiFactory : WebApplicationFactory<Program>, I
             ["Cloudinary:ApiKey"] = "test",
             ["Cloudinary:ApiSecret"] = "test",
             ["Cloudinary:AuthTokenKey"] = "00112233445566778899aabbccddeeff",
-            ["AvatarSweep:Enabled"] = "false"
+            ["AvatarSweep:Enabled"] = "false",
+            ["RelationshipDirectory:BaseAddress"] = "http://social-service.test/"
         };
     }
 

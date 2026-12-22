@@ -37,11 +37,21 @@ public sealed class Profile : AggregateRoot
 
     public ProfileStats Stats { get; private set; } = null!;
 
-    public static Result<Profile> Create(ProfileDraft draft, DateTime utcNow) =>
-        new Profile(Guid.CreateVersion7(), draft, utcNow);
+    public static Result<Profile> Create(ProfileDraft draft, DateTime utcNow)
+    {
+        Profile profile = new(Guid.CreateVersion7(), draft, utcNow);
+        profile.RaiseUpdated();
+
+        return profile;
+    }
 
     public bool IsVisibleTo(Guid? requesterId) =>
         Visibility is ProfileVisibility.Public || requesterId == UserId;
+
+    public bool NeedsFollowerCheckFor(Guid? requesterId) =>
+        requesterId.HasValue && !IsVisibleTo(requesterId);
+
+    public void Republish() => RaiseUpdated();
 
     public Result UpdateDetails(ProfileDetails details)
     {

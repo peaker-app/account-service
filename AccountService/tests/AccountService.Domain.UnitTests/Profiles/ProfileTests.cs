@@ -39,6 +39,54 @@ public sealed class ProfileTests
     }
 
     [Fact]
+    public void Create_RaisesProfileUpdatedSoOtherServicesLearnTheNewProfile()
+    {
+        Profile profile = ProfileMother.Create();
+
+        profile.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<ProfileUpdatedDomainEvent>()
+            .Which.Visibility.Should().Be(nameof(ProfileVisibility.Public));
+    }
+
+    [Fact]
+    public void Republish_RaisesProfileUpdatedWithTheCurrentState()
+    {
+        Profile profile = ProfileMother.Create();
+        profile.UpdateDetails(ProfileMother.Details(visibility: ProfileVisibility.Private));
+        profile.ClearDomainEvents();
+
+        profile.Republish();
+
+        profile.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<ProfileUpdatedDomainEvent>()
+            .Which.Visibility.Should().Be(nameof(ProfileVisibility.Private));
+    }
+
+    [Fact]
+    public void NeedsFollowerCheckFor_PrivateProfileAndAnotherUser_IsTrue()
+    {
+        Profile profile = ProfileMother.Create();
+        profile.UpdateDetails(ProfileMother.Details(visibility: ProfileVisibility.Private));
+
+        profile.NeedsFollowerCheckFor(Guid.CreateVersion7()).Should().BeTrue();
+    }
+
+    [Fact]
+    public void NeedsFollowerCheckFor_PrivateProfileAndAnonymous_IsFalse()
+    {
+        Profile profile = ProfileMother.Create();
+        profile.UpdateDetails(ProfileMother.Details(visibility: ProfileVisibility.Private));
+
+        profile.NeedsFollowerCheckFor(null).Should().BeFalse();
+    }
+
+    [Fact]
+    public void NeedsFollowerCheckFor_PublicProfile_IsFalse()
+    {
+        Profile profile = ProfileMother.Create();
+
+        profile.NeedsFollowerCheckFor(Guid.CreateVersion7()).Should().BeFalse();
+    }
+
+    [Fact]
     public void Create_SeedsDisplayNameAndSlugFromUsername()
     {
         Profile profile = ProfileMother.Create("Hiker_Ruben");
@@ -51,6 +99,7 @@ public sealed class ProfileTests
     public void UpdateDetails_WithValidData_AppliesChangesAndRaisesEvent()
     {
         Profile profile = ProfileMother.Create();
+        profile.ClearDomainEvents();
 
         Result result = profile.UpdateDetails(ProfileMother.Details(visibility: ProfileVisibility.Private));
 
@@ -63,6 +112,7 @@ public sealed class ProfileTests
     public void UpdateDetails_WithBioOverLimit_ReturnsBioTooLong()
     {
         Profile profile = ProfileMother.Create();
+        profile.ClearDomainEvents();
         string longBio = new('a', Profile.MaxBioLength + 1);
 
         Result result = profile.UpdateDetails(ProfileMother.Details(bio: longBio));
@@ -75,6 +125,7 @@ public sealed class ProfileTests
     public void ChangeSlug_ReplacesSlugAndRaisesEvent()
     {
         Profile profile = ProfileMother.Create();
+        profile.ClearDomainEvents();
         ProfileSlug newSlug = ProfileSlug.Create("ruben-fer").Value;
 
         profile.ChangeSlug(newSlug);
@@ -153,6 +204,7 @@ public sealed class ProfileTests
     public void RemoveAvatar_WithNoAvatar_DoesNothing()
     {
         Profile profile = ProfileMother.Create();
+        profile.ClearDomainEvents();
 
         profile.RemoveAvatar();
 

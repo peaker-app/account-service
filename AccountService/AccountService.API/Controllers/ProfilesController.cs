@@ -3,7 +3,11 @@ using AccountService.Application.Abstractions;
 using AccountService.Application.Profiles.ExportMyData;
 using AccountService.Application.Profiles.GetMyProfile;
 using AccountService.Application.Profiles.GetMyStats;
+using AccountService.Application.Profiles.GetProfileCards;
 using AccountService.Application.Profiles.GetPublicProfile;
+using AccountService.Application.Profiles.SearchProfiles;
+using Common.API.Responses;
+using Common.Application.Pagination;
 using AccountService.Application.Profiles.RemoveAvatar;
 using AccountService.Application.Profiles.UploadAvatar;
 using AccountService.Domain.Profiles;
@@ -120,6 +124,29 @@ public sealed class ProfilesController(ISender sender, IUserContext userContext)
     public async Task<IActionResult> RemoveAvatar(CancellationToken cancellationToken)
     {
         Result result = await sender.Send(new RemoveAvatarCommand(userContext.UserId), cancellationToken);
+
+        return result.ToActionResult();
+    }
+
+    [HttpGet("search")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(PagedResponse<ProfileCardResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Search([FromQuery] SearchProfilesRequest request, CancellationToken cancellationToken)
+    {
+        Result<PagedResult<ProfileCardResponse>> result = await sender.Send(request.ToQuery(), cancellationToken);
+
+        return result.ToActionResult(paged => Ok(paged.ToPagedResponse()));
+    }
+
+    [HttpGet("cards")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(IReadOnlyList<ProfileCardResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> GetCards([FromQuery] Guid[] ids, CancellationToken cancellationToken)
+    {
+        Result<IReadOnlyList<ProfileCardResponse>> result = await sender.Send(
+            new GetProfileCardsQuery([.. ids.Distinct()]), cancellationToken);
 
         return result.ToActionResult();
     }

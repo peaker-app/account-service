@@ -1,3 +1,4 @@
+using AccountService.Application.Abstractions;
 using AccountService.Application.Profiles.GetPublicProfile;
 using AccountService.Application.UnitTests.TestData;
 using AccountService.Domain.Profiles;
@@ -13,13 +14,16 @@ public sealed class GetPublicProfileByIdQueryHandlerTests
     private static readonly Guid TargetUserId = Guid.CreateVersion7();
 
     private readonly IProfileRepository _profileRepository = Substitute.For<IProfileRepository>();
+    private readonly IRelationshipDirectory _relationshipDirectory = Substitute.For<IRelationshipDirectory>();
     private readonly GetPublicProfileByIdQueryHandler _handler;
 
     public GetPublicProfileByIdQueryHandlerTests() =>
-        _handler = new GetPublicProfileByIdQueryHandler(_profileRepository, ProfileFactory.AvatarUrlSigner());
+        _handler = new GetPublicProfileByIdQueryHandler(
+            _profileRepository,
+            new PublicProfileComposer(_relationshipDirectory, ProfileFactory.AvatarUrlSigner()));
 
     [Fact]
-    public async Task Handle_PublicProfile_ReturnsResponseToAnonymous()
+    public async Task Handle_PublicProfile_ReturnsTheFullProfileToAnonymous()
     {
         _profileRepository.GetByUserIdAsync(TargetUserId, Arg.Any<CancellationToken>())
             .Returns(ProfileFactory.For(TargetUserId, "hiker"));
@@ -27,32 +31,79 @@ public sealed class GetPublicProfileByIdQueryHandlerTests
         Result<PublicProfileResponse> result = await _handler.Handle(
             new GetPublicProfileByIdQuery(TargetUserId, RequesterId: null), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
-        result.Value.Slug.Should().Be("hiker");
+        result.Value.Stats.Should().NotBeNull();
     }
 
     [Fact]
-    public async Task Handle_PrivateProfile_ReturnsNotFoundToOtherUser()
+    public async Task Handle_PrivateProfile_ReturnsOnlyTheCardToAnonymous()
     {
-        _profileRepository.GetByUserIdAsync(TargetUserId, Arg.Any<CancellationToken>())
-            .Returns(PrivateProfile());
+        _profileRepository.GetByUserIdAsync(TargetUserId, Arg.Any<CancellationToken>()).Returns(PrivateProfile());
 
         Result<PublicProfileResponse> result = await _handler.Handle(
-            new GetPublicProfileByIdQuery(TargetUserId, Guid.CreateVersion7()), CancellationToken.None);
+            new GetPublicProfileByIdQuery(TargetUserId, RequesterId: null), CancellationToken.None);
 
-        result.Error.Type.Should().Be(ErrorType.NotFound);
+        result.Value.Should().BeEquivalentTo(new { Visibility = "Private", Bio = (string?)null, Stats = (object?)null });
     }
 
     [Fact]
-    public async Task Handle_PrivateProfile_ReturnsResponseToOwner()
+    public async Task Handle_PrivateProfile_DoesNotAskTheDirectoryForAnonymous()
     {
-        _profileRepository.GetByUserIdAsync(TargetUserId, Arg.Any<CancellationToken>())
-            .Returns(PrivateProfile());
+        _profileRepository.GetByUserIdAsync(TargetUserId, Arg.Any<CancellationToken>()).Returns(PrivateProfile());
+
+        await _handler.Handle(new GetPublicProfileByIdQuery(TargetUserId, RequesterId: null), CancellationToken.None);
+
+        await _relationshipDirectory.DidNotReceiveWithAnyArgs().FollowsAsync(default, default, default);
+    }
+
+    [Fact]
+    public async Task Handle_PrivateProfile_ReturnsOnlyTheCardToANonFollower()
+    {
+        Guid stranger = Guid.CreateVersion7();
+        _profileRepository.GetByUserIdAsync(TargetUserId, Arg.Any<CancellationToken>()).Returns(PrivateProfile());
+        _relationshipDirectory.FollowsAsync(stranger, TargetUserId, Arg.Any<CancellationToken>()).Returns(false);
+
+        Result<PublicProfileResponse> result = await _handler.Handle(
+            new GetPublicProfileByIdQuery(TargetUserId, stranger), CancellationToken.None);
+
+        result.Value.Stats.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Handle_PrivateProfile_ReturnsTheFullProfileToAFollower()
+    {
+        Guid follower = Guid.CreateVersion7();
+        _profileRepository.GetByUserIdAsync(TargetUserId, Arg.Any<CancellationToken>()).Returns(PrivateProfile());
+        _relationshipDirectory.FollowsAsync(follower, TargetUserId, Arg.Any<CancellationToken>()).Returns(true);
+
+        Result<PublicProfileResponse> result = await _handler.Handle(
+            new GetPublicProfileByIdQuery(TargetUserId, follower), CancellationToken.None);
+
+        result.Value.Stats.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task Handle_PrivateProfileWithTheDirectoryDown_FallsBackToTheCard()
+    {
+        Guid follower = Guid.CreateVersion7();
+        _profileRepository.GetByUserIdAsync(TargetUserId, Arg.Any<CancellationToken>()).Returns(PrivateProfile());
+        _relationshipDirectory.FollowsAsync(follower, TargetUserId, Arg.Any<CancellationToken>())
+            .Returns(Result.Failure<bool>(ProfileErrors.RelationshipDirectoryUnavailable));
+
+        Result<PublicProfileResponse> result = await _handler.Handle(
+            new GetPublicProfileByIdQuery(TargetUserId, follower), CancellationToken.None);
+
+        result.Value.Stats.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Handle_PrivateProfile_ReturnsTheFullProfileToTheOwner()
+    {
+        _profileRepository.GetByUserIdAsync(TargetUserId, Arg.Any<CancellationToken>()).Returns(PrivateProfile());
 
         Result<PublicProfileResponse> result = await _handler.Handle(
             new GetPublicProfileByIdQuery(TargetUserId, TargetUserId), CancellationToken.None);
 
-        result.IsSuccess.Should().BeTrue();
+        result.Value.Stats.Should().NotBeNull();
     }
 
     [Fact]

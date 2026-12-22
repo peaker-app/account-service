@@ -27,6 +27,8 @@ internal sealed class ProfileConfiguration : EntityConfiguration<Profile>
             .HasConversion(displayName => displayName.Value, value => DisplayName.Create(value).Value)
             .IsRequired();
 
+        builder.HasIndex(profile => profile.DisplayName).HasDatabaseName("ix_profiles_display_name");
+
         builder.Property(profile => profile.Slug)
             .HasColumnName("slug")
             .HasMaxLength(ProfileSlug.MaxLength)

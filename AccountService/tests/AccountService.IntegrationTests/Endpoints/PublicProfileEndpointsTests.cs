@@ -23,7 +23,7 @@ public sealed class PublicProfileEndpointsTests(AccountServiceApiFactory factory
             $"/api/profiles/{userId}");
 
         profile!.UserId.Should().Be(userId);
-        profile.Stats.TotalAscents.Should().Be(0);
+        profile.Stats!.TotalAscents.Should().Be(0);
     }
 
     [Fact]
@@ -53,16 +53,86 @@ public sealed class PublicProfileEndpointsTests(AccountServiceApiFactory factory
     }
 
     [Fact]
-    public async Task GetPublicProfile_PrivateProfile_ReturnsNotFoundToStranger()
+    public async Task GetPublicProfile_PrivateProfile_ReturnsOnlyTheCardToAnonymous()
     {
         Guid userId = ApiTestHelpers.NewUserId();
         await _factory.SeedProfileAsync(userId, ApiTestHelpers.UniqueUsername());
         await MakePrivateAsync(userId);
         using HttpClient anonymous = _factory.CreateClient();
 
-        using HttpResponseMessage response = await anonymous.GetAsync($"/api/profiles/{userId}");
+        PublicProfileResponse? profile = await anonymous.GetFromJsonAsync<PublicProfileResponse>(
+            $"/api/profiles/{userId}");
 
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        profile.Should().BeEquivalentTo(new
+        {
+            UserId = userId,
+            DisplayName = "Rubén",
+            Visibility = "Private",
+            Bio = (string?)null,
+            CountryCode = (string?)null,
+            Stats = (object?)null
+        });
+    }
+
+    [Fact]
+    public async Task GetPublicProfileBySlug_PrivateProfile_ReturnsTheCardInsteadOf404()
+    {
+        Guid userId = ApiTestHelpers.NewUserId();
+        string username = ApiTestHelpers.UniqueUsername();
+        await _factory.SeedProfileAsync(userId, username);
+        await MakePrivateAsync(userId);
+        using HttpClient anonymous = _factory.CreateClient();
+
+        using HttpResponseMessage response = await anonymous.GetAsync($"/api/profiles/by-slug/{username}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task GetPublicProfile_PrivateProfile_ReturnsOnlyTheCardToANonFollower()
+    {
+        Guid userId = ApiTestHelpers.NewUserId();
+        await _factory.SeedProfileAsync(userId, ApiTestHelpers.UniqueUsername());
+        await MakePrivateAsync(userId);
+        using HttpClient stranger = _factory.CreateAuthenticatedClient(ApiTestHelpers.NewUserId());
+
+        PublicProfileResponse? profile = await stranger.GetFromJsonAsync<PublicProfileResponse>(
+            $"/api/profiles/{userId}");
+
+        profile!.Stats.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetPublicProfile_PrivateProfile_ReturnsTheFullProfileToAFollower()
+    {
+        Guid userId = ApiTestHelpers.NewUserId();
+        Guid followerId = ApiTestHelpers.NewUserId();
+        await _factory.SeedProfileAsync(userId, ApiTestHelpers.UniqueUsername());
+        await MakePrivateAsync(userId);
+        _factory.RelationshipDirectory.Follow(followerId, userId);
+        using HttpClient follower = _factory.CreateAuthenticatedClient(followerId);
+
+        PublicProfileResponse? profile = await follower.GetFromJsonAsync<PublicProfileResponse>(
+            $"/api/profiles/{userId}");
+
+        profile!.Stats.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task GetPublicProfile_PrivateProfileWithTheDirectoryDown_FallsBackToTheCard()
+    {
+        Guid userId = ApiTestHelpers.NewUserId();
+        Guid followerId = ApiTestHelpers.NewUserId();
+        await _factory.SeedProfileAsync(userId, ApiTestHelpers.UniqueUsername());
+        await MakePrivateAsync(userId);
+        _factory.RelationshipDirectory.Follow(followerId, userId);
+        _factory.RelationshipDirectory.MakeUnreachableFor(userId);
+        using HttpClient follower = _factory.CreateAuthenticatedClient(followerId);
+
+        PublicProfileResponse? profile = await follower.GetFromJsonAsync<PublicProfileResponse>(
+            $"/api/profiles/{userId}");
+
+        profile!.Stats.Should().BeNull();
     }
 
     [Fact]
