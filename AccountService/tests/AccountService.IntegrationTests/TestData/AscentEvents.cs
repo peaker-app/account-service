@@ -9,6 +9,8 @@ internal static class AscentEvents
 
     public const string Private = "Private";
 
+    public const string FollowersOnly = "FollowersOnly";
+
     public static AscentRegistered Registered(
         Guid userId,
         Guid ascentId,

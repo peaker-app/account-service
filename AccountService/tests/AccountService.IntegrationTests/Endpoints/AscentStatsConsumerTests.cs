@@ -124,6 +124,36 @@ public sealed class AscentStatsConsumerTests(AccountServiceApiFactory factory)
     }
 
     [Fact]
+    public async Task Consume_AscentUpdatedToFollowersOnly_DropsItsPeakFromThePublicBlock()
+    {
+        Guid userId = await SeededProfileAsync();
+        Guid peakId = Guid.CreateVersion7();
+        Guid ascentId = Guid.CreateVersion7();
+
+        await _factory.PublishAsync(AscentEvents.Registered(userId, ascentId, peakId, 3404));
+        await _factory.WaitForStatsAsync(userId, stats => stats.Public.DistinctPeaks == 1);
+
+        await _factory.PublishAsync(AscentEvents.Updated(
+            userId, ascentId, peakId, new DateOnly(2025, 7, 14), AscentEvents.FollowersOnly));
+
+        ProfileStats? stats = await _factory.WaitForStatsAsync(userId, stats => stats.Public.DistinctPeaks == 0);
+        stats!.Public.Should().Be(ProfileStatsSnapshot.Empty);
+        stats.Overall.DistinctPeaks.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Consume_AscentRegisteredAsFollowersOnly_CountsOnlyInTheOverallBlock()
+    {
+        Guid userId = await SeededProfileAsync();
+
+        await _factory.PublishAsync(AscentEvents.Registered(
+            userId, Guid.CreateVersion7(), Guid.CreateVersion7(), 3404, AscentEvents.FollowersOnly));
+
+        ProfileStats? stats = await _factory.WaitForStatsAsync(userId, stats => stats.Overall.TotalAscents == 1);
+        stats!.Public.Should().Be(ProfileStatsSnapshot.Empty);
+    }
+
+    [Fact]
     public async Task Consume_PeakRenamed_RefreshesTheHighestPeakName()
     {
         Guid userId = await SeededProfileAsync();
