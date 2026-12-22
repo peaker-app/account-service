@@ -47,6 +47,9 @@ internal static class ProfileMappings
         profile.Visibility.ToString(),
         Stats: null);
 
+    public static PublicProfileResponse ToBlockedCardResponse(this Profile profile, IAvatarUrlSigner signer) =>
+        profile.ToClosedCardResponse(signer) with { BlockedByViewer = true };
+
     public static ProfileCardResponse ToCardResponse(this ProfileCardRow row, IAvatarUrlSigner signer) => new(
         row.UserId,
         row.DisplayName,

@@ -10,4 +10,5 @@ public sealed record PublicProfileResponse(
     string? AvatarUrl,
     string? CountryCode,
     string Visibility,
-    ProfileStatsResponse? Stats);
+    ProfileStatsResponse? Stats,
+    bool BlockedByViewer = false);

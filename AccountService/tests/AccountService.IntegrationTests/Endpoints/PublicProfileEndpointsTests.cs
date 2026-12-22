@@ -136,7 +136,7 @@ public sealed class PublicProfileEndpointsTests(AccountServiceApiFactory factory
     }
 
     [Fact]
-    public async Task GetPublicProfileBySlug_BlockedInEitherDirection_Returns404ButStaysOpenToAnonymous()
+    public async Task GetPublicProfileBySlug_TheBlockedOneGets404ButTheBlockerGetsTheBlockedCard()
     {
         Guid userId = ApiTestHelpers.NewUserId();
         Guid blockedId = ApiTestHelpers.NewUserId();
@@ -148,9 +148,16 @@ public sealed class PublicProfileEndpointsTests(AccountServiceApiFactory factory
 
         using HttpResponseMessage asBlocked = await blocked.GetAsync($"/api/profiles/by-slug/{slug}");
         using HttpResponseMessage asAnonymous = await _factory.CreateClient().GetAsync($"/api/profiles/by-slug/{slug}");
+        string blockedSlug = await SeedSlugAsync(blockedId);
+        using HttpClient blocker = _factory.CreateAuthenticatedClient(userId);
+        PublicProfileResponse? asBlocker =
+            await blocker.GetFromJsonAsync<PublicProfileResponse>($"/api/profiles/by-slug/{blockedSlug}");
 
         asBlocked.StatusCode.Should().Be(HttpStatusCode.NotFound);
         asAnonymous.StatusCode.Should().Be(HttpStatusCode.OK);
+        asBlocker!.BlockedByViewer.Should().BeTrue();
+        asBlocker.Stats.Should().BeNull();
+        asBlocker.Bio.Should().BeNull();
     }
 
     [Fact]
@@ -184,5 +191,12 @@ public sealed class PublicProfileEndpointsTests(AccountServiceApiFactory factory
             new { displayName = "Rubén", bio = (string?)null, countryCode = (string?)null, visibility = "Private" });
 
         response.EnsureSuccessStatusCode();
+    }
+
+    private async Task<string> SeedSlugAsync(Guid userId)
+    {
+        await _factory.SeedProfileAsync(userId, ApiTestHelpers.UniqueUsername());
+
+        return (await _factory.CreateClient().GetFromJsonAsync<PublicProfileResponse>($"/api/profiles/{userId}"))!.Slug;
     }
 }

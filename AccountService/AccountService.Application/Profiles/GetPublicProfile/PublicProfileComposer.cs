@@ -16,6 +16,11 @@ internal sealed class PublicProfileComposer(
     {
         ProfileRelationship relationship = await ResolveRelationshipAsync(profile, requesterId, cancellationToken);
 
+        if (relationship.BlockedByViewer)
+        {
+            return profile.ToBlockedCardResponse(avatarUrlSigner);
+        }
+
         if (relationship.Blocked)
         {
             return Result.Failure<PublicProfileResponse>(ProfileErrors.NotFound(profile.UserId));
