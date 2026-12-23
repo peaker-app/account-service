@@ -97,6 +97,7 @@ public static class DependencyInjection
         services.AddOptions<CloudinaryOptions>()
             .Bind(configuration.GetSection(CloudinaryOptions.SectionName))
             .ValidateDataAnnotations()
+            .Validate(options => options.HasValidAuthTokenKey, "Cloudinary:AuthTokenKey debe estar vacía o ser hexadecimal.")
             .ValidateOnStart();
 
         services.Configure<AvatarSweepOptions>(configuration.GetSection(AvatarSweepOptions.SectionName));
