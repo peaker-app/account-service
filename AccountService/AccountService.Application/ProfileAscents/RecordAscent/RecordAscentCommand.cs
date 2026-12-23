@@ -9,4 +9,5 @@ public sealed record RecordAscentCommand(
     string PeakName,
     int PeakAltitudeMeters,
     DateOnly AscentDate,
-    string Visibility) : ICommand;
+    string Visibility,
+    bool ModerationHidden = false) : ICommand;

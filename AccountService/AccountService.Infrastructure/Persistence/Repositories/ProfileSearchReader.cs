@@ -19,8 +19,9 @@ internal sealed class ProfileSearchReader(AccountDbContext context) : IProfileSe
         int totalCount = await context.Database
             .SqlQuery<int>($"""
                 SELECT COUNT(*) AS Value FROM profiles
-                WHERE display_name LIKE {patterns.Prefix} OR display_name LIKE {patterns.WordPrefix}
-                   OR slug LIKE {patterns.Prefix}
+                WHERE moderation_status = 'Visible'
+                  AND (display_name LIKE {patterns.Prefix} OR display_name LIKE {patterns.WordPrefix}
+                   OR slug LIKE {patterns.Prefix})
                 """)
             .SingleAsync(cancellationToken);
 
@@ -29,8 +30,9 @@ internal sealed class ProfileSearchReader(AccountDbContext context) : IProfileSe
                 SELECT user_id AS UserId, display_name AS DisplayName, slug AS Slug,
                        avatar_public_id AS AvatarPublicId, visibility AS Visibility
                 FROM profiles
-                WHERE display_name LIKE {patterns.Prefix} OR display_name LIKE {patterns.WordPrefix}
-                   OR slug LIKE {patterns.Prefix}
+                WHERE moderation_status = 'Visible'
+                  AND (display_name LIKE {patterns.Prefix} OR display_name LIKE {patterns.WordPrefix}
+                   OR slug LIKE {patterns.Prefix})
                 ORDER BY (slug = {patterns.Exact}) DESC, display_name, id
                 LIMIT {page.Size} OFFSET {page.Skip}
                 """)
@@ -51,6 +53,7 @@ internal sealed class ProfileSearchReader(AccountDbContext context) : IProfileSe
         return await context.Profiles
             .AsNoTracking()
             .Where(UserIdIn(userIds))
+            .Where(profile => profile.ModerationStatus == ProfileModerationStatus.Visible)
             .Select(profile => new ProfileCardRow(
                 profile.UserId,
                 profile.DisplayName.Value,

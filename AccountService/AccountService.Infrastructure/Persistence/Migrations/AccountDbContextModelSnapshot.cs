@@ -83,6 +83,10 @@ namespace AccountService.Infrastructure.Persistence.Migrations
                         .HasColumnType("datetime(6)")
                         .HasColumnName("created_at_utc");
 
+                    b.Property<bool>("IsModerationHidden")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("moderation_hidden");
+
                     b.Property<Guid>("ProfileId")
                         .HasColumnType("char(36)")
                         .HasColumnName("profile_id");
@@ -134,6 +138,14 @@ namespace AccountService.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("varchar(60)")
                         .HasColumnName("display_name");
+
+                    b.Property<string>("ModerationStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("Visible")
+                        .HasColumnName("moderation_status");
 
                     b.Property<string>("Slug")
                         .IsRequired()

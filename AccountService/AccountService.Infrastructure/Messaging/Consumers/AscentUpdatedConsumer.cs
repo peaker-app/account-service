@@ -15,6 +15,8 @@ internal sealed class AscentUpdatedConsumer(
     AccountDbContext dbContext,
     IDateTimeProvider dateTimeProvider) : IConsumer<AscentUpdated>
 {
+    private const string HiddenStatus = "Hidden";
+
     public async Task Consume(ConsumeContext<AscentUpdated> context)
     {
         AscentUpdated message = context.Message;
@@ -26,7 +28,12 @@ internal sealed class AscentUpdatedConsumer(
         }
 
         Result result = await sender.Send(
-            new SyncAscentCommand(message.UserId, message.AscentId, message.AscentDate, message.Visibility),
+            new SyncAscentCommand(
+                message.UserId,
+                message.AscentId,
+                message.AscentDate,
+                message.Visibility,
+                message.ModerationStatus == HiddenStatus),
             cancellationToken);
 
         if (result.IsFailure)

@@ -6,4 +6,5 @@ public sealed record SyncAscentCommand(
     Guid UserId,
     Guid AscentId,
     DateOnly AscentDate,
-    string Visibility) : ICommand;
+    string Visibility,
+    bool ModerationHidden = false) : ICommand;

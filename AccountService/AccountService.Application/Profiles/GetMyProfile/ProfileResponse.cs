@@ -8,4 +8,5 @@ public sealed record ProfileResponse(
     string? Bio,
     string? AvatarUrl,
     string? CountryCode,
-    string Visibility);
+    string Visibility,
+    string ModerationStatus);

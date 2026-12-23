@@ -14,6 +14,11 @@ internal sealed class PublicProfileComposer(
         Guid? requesterId,
         CancellationToken cancellationToken)
     {
+        if (profile.IsHiddenFrom(requesterId))
+        {
+            return Result.Failure<PublicProfileResponse>(ProfileErrors.NotFound(profile.UserId));
+        }
+
         ProfileRelationship relationship = await ResolveRelationshipAsync(profile, requesterId, cancellationToken);
 
         if (relationship.BlockedByViewer)

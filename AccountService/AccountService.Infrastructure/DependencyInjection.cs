@@ -42,7 +42,10 @@ public static class DependencyInjection
             bus.AddConsumer<AscentDeletedConsumer>();
             bus.AddConsumer<PeakRenamedConsumer>();
             bus.AddTemporaryConsumer<PeakUpdatedConsumer>();
+            bus.AddConsumer<ContentHiddenConsumer>();
+            bus.AddConsumer<ContentRestoredConsumer>();
         }));
+        services.AddScoped<ProfileModerationApplier>();
 
         return services;
     }

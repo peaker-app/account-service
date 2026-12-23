@@ -50,6 +50,13 @@ internal sealed class ProfileConfiguration : EntityConfiguration<Profile>
             .HasConversion<string>()
             .IsRequired();
 
+        builder.Property(profile => profile.ModerationStatus)
+            .HasColumnName("moderation_status")
+            .HasMaxLength(20)
+            .HasConversion<string>()
+            .HasDefaultValue(ProfileModerationStatus.Visible)
+            .IsRequired();
+
         ConfigureAvatar(builder);
         ConfigureStats(builder);
     }

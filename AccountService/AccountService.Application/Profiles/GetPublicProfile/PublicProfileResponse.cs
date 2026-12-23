@@ -11,4 +11,5 @@ public sealed record PublicProfileResponse(
     string? CountryCode,
     string Visibility,
     ProfileStatsResponse? Stats,
-    bool BlockedByViewer = false);
+    bool BlockedByViewer = false,
+    string ModerationStatus = "Visible");
