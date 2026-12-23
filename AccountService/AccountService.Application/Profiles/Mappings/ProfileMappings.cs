@@ -17,7 +17,8 @@ internal static class ProfileMappings
         profile.Bio,
         profile.SignAvatarUrl(signer),
         profile.CountryCode?.Value,
-        profile.Visibility.ToString());
+        profile.Visibility.ToString(),
+        profile.ModerationStatus.ToString());
 
     public static ProfileStatsResponse ToResponse(this ProfileStatsSnapshot stats) => new(
         stats.TotalAscents,
@@ -35,7 +36,8 @@ internal static class ProfileMappings
         profile.SignAvatarUrl(signer),
         profile.CountryCode?.Value,
         profile.Visibility.ToString(),
-        profile.Stats.Public.ToResponse());
+        profile.Stats.Public.ToResponse(),
+        ModerationStatus: profile.ModerationStatus.ToString());
 
     public static PublicProfileResponse ToClosedCardResponse(this Profile profile, IAvatarUrlSigner signer) => new(
         profile.UserId,

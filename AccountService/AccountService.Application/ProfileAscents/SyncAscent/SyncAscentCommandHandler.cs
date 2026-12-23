@@ -36,6 +36,7 @@ internal sealed class SyncAscentCommandHandler(
         }
 
         record.Sync(command.AscentDate, visibility.Value);
+        record.Moderate(command.ModerationHidden);
 
         await RefreshAsync(profile, cancellationToken);
 

@@ -33,6 +33,10 @@ internal sealed class ProfileAscentConfiguration : EntityConfiguration<ProfileAs
             .HasMaxLength(VisibilityLength)
             .HasConversion<string>()
             .IsRequired();
+
+        builder.Property(ascent => ascent.IsModerationHidden)
+            .HasColumnName("moderation_hidden")
+            .IsRequired();
     }
 
     private static void ConfigureRelationships(EntityTypeBuilder<ProfileAscent> builder)

@@ -28,7 +28,9 @@ public sealed class ProfileAscent : AggregateRoot
 
     public AscentVisibility Visibility { get; private set; }
 
-    public bool IsPublic => Visibility is AscentVisibility.Public;
+    public bool IsModerationHidden { get; private set; }
+
+    public bool IsPublic => Visibility is AscentVisibility.Public && !IsModerationHidden;
 
     public static Result<ProfileAscent> Create(ProfileAscentDraft draft)
     {
@@ -49,4 +51,6 @@ public sealed class ProfileAscent : AggregateRoot
     }
 
     public void SyncPeak(PeakSnapshot peak) => Peak = peak;
+
+    public void Moderate(bool hidden) => IsModerationHidden = hidden;
 }

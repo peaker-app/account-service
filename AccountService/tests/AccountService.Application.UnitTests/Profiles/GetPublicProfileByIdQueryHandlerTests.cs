@@ -35,6 +35,26 @@ public sealed class GetPublicProfileByIdQueryHandlerTests
     }
 
     [Fact]
+    public async Task Handle_HiddenProfile_ReturnsNotFoundToEveryoneButItsOwner()
+    {
+        Profile profile = ProfileFactory.For(TargetUserId, "hiker");
+        profile.Hide();
+        _profileRepository.GetByUserIdAsync(TargetUserId, Arg.Any<CancellationToken>()).Returns(profile);
+
+        Result<PublicProfileResponse> anonymous = await _handler.Handle(
+            new GetPublicProfileByIdQuery(TargetUserId, RequesterId: null), CancellationToken.None);
+        Result<PublicProfileResponse> stranger = await _handler.Handle(
+            new GetPublicProfileByIdQuery(TargetUserId, Guid.CreateVersion7()), CancellationToken.None);
+        Result<PublicProfileResponse> owner = await _handler.Handle(
+            new GetPublicProfileByIdQuery(TargetUserId, TargetUserId), CancellationToken.None);
+
+        anonymous.Error.Should().Be(ProfileErrors.NotFound(TargetUserId));
+        stranger.Error.Should().Be(ProfileErrors.NotFound(TargetUserId));
+        owner.Value.ModerationStatus.Should().Be("Hidden");
+        await _relationshipDirectory.DidNotReceiveWithAnyArgs().GetAsync(default, default, default);
+    }
+
+    [Fact]
     public async Task Handle_PrivateProfile_ReturnsOnlyTheCardToAnonymous()
     {
         _profileRepository.GetByUserIdAsync(TargetUserId, Arg.Any<CancellationToken>()).Returns(PrivateProfile());
