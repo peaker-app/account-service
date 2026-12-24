@@ -126,5 +126,5 @@ public sealed class Profile : AggregateRoot
     }
 
     private void RaiseUpdated() =>
-        Raise(new ProfileUpdatedDomainEvent(Id, UserId, DisplayName.Value, Slug.Value, Visibility.ToString()));
+        Raise(new ProfileUpdatedDomainEvent(Id, UserId, DisplayName.Value, Slug.Value, Visibility.ToString(), CountryCode?.Value));
 }

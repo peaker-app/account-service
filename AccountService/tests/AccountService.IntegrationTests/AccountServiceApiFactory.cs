@@ -98,6 +98,20 @@ public sealed class AccountServiceApiFactory : WebApplicationFactory<Program>, I
             .CountAsync(message => message.Type.Contains("ProfileUpdated") && message.Content.Contains(userIdText));
     }
 
+    public async Task<string?> LatestProfileUpdatedOutboxContentAsync(Guid userId)
+    {
+        await using AsyncServiceScope scope = Services.CreateAsyncScope();
+        AccountDbContext context = scope.ServiceProvider.GetRequiredService<AccountDbContext>();
+        string userIdText = userId.ToString();
+
+        return await context.Set<OutboxMessage>()
+            .AsNoTracking()
+            .Where(message => message.Type.Contains("ProfileUpdated") && message.Content.Contains(userIdText))
+            .OrderByDescending(message => message.OccurredAtUtc)
+            .Select(message => message.Content)
+            .FirstOrDefaultAsync();
+    }
+
     public async Task PublishUserRegisteredAsync(UserRegistered message)
     {
         await using AsyncServiceScope scope = Services.CreateAsyncScope();

@@ -48,6 +48,31 @@ public sealed class ProfileTests
     }
 
     [Fact]
+    public void UpdateDetails_CarriesTheCountryInProfileUpdated()
+    {
+        Profile profile = ProfileMother.Create();
+        profile.ClearDomainEvents();
+
+        profile.UpdateDetails(ProfileMother.Details(countryCode: "ES"));
+
+        profile.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<ProfileUpdatedDomainEvent>()
+            .Which.CountryCode.Should().Be("ES");
+    }
+
+    [Fact]
+    public void Republish_WithoutCountry_CarriesNoCountry()
+    {
+        Profile profile = ProfileMother.Create();
+        profile.UpdateDetails(ProfileMother.Details(countryCode: null));
+        profile.ClearDomainEvents();
+
+        profile.Republish();
+
+        profile.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<ProfileUpdatedDomainEvent>()
+            .Which.CountryCode.Should().BeNull();
+    }
+
+    [Fact]
     public void Republish_RaisesProfileUpdatedWithTheCurrentState()
     {
         Profile profile = ProfileMother.Create();
@@ -56,8 +81,10 @@ public sealed class ProfileTests
 
         profile.Republish();
 
-        profile.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<ProfileUpdatedDomainEvent>()
-            .Which.Visibility.Should().Be(nameof(ProfileVisibility.Private));
+        ProfileUpdatedDomainEvent republished = profile.DomainEvents.Should().ContainSingle()
+            .Which.Should().BeOfType<ProfileUpdatedDomainEvent>().Subject;
+        republished.Visibility.Should().Be(nameof(ProfileVisibility.Private));
+        republished.CountryCode.Should().Be("ES");
     }
 
     [Fact]

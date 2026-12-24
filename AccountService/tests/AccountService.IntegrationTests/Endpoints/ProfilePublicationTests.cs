@@ -37,6 +37,22 @@ public sealed class ProfilePublicationTests(AccountServiceApiFactory factory)
     }
 
     [Fact]
+    public async Task UpdateProfile_PublishesTheCountry()
+    {
+        Guid userId = ApiTestHelpers.NewUserId();
+        await _factory.SeedProfileAsync(userId, ApiTestHelpers.UniqueUsername());
+        using HttpClient client = _factory.CreateAuthenticatedClient(userId);
+
+        using HttpResponseMessage response = await client.PutJsonAsync(
+            "/api/profiles/me",
+            new { displayName = "Rubén", bio = (string?)null, countryCode = "ES", visibility = "Public" });
+        response.EnsureSuccessStatusCode();
+
+        string? content = await _factory.LatestProfileUpdatedOutboxContentAsync(userId);
+        content.Should().MatchRegex("(?i)\"countryCode\"\\s*:\\s*\"ES\"");
+    }
+
+    [Fact]
     public async Task Replay_AsAdmin_Returns202WithTheNumberOfProfiles()
     {
         await _factory.SeedProfileAsync(ApiTestHelpers.NewUserId(), ApiTestHelpers.UniqueUsername());
