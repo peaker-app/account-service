@@ -21,7 +21,8 @@ internal sealed class ProfileUpdatedDomainEventHandler(IPublishEndpoint publishE
                 UserId = domainEvent.UserId,
                 DisplayName = domainEvent.DisplayName,
                 Slug = domainEvent.Slug,
-                Visibility = domainEvent.Visibility
+                Visibility = domainEvent.Visibility,
+                CountryCode = domainEvent.CountryCode
             },
             cancellationToken);
 }

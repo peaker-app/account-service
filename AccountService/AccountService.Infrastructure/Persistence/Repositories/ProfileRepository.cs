@@ -21,6 +21,13 @@ internal sealed class ProfileRepository(AccountDbContext context) : IProfileRepo
             : context.Profiles.FirstOrDefaultAsync(profile => profile.Slug == parsed.Value, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Profile>> ListPageAsync(int skip, int take, CancellationToken cancellationToken) =>
+        await context.Profiles
+            .OrderBy(profile => profile.Id)
+            .Skip(skip)
+            .Take(take)
+            .ToListAsync(cancellationToken);
+
     public async Task<Guid?> FindIdByUserIdAsync(Guid userId, CancellationToken cancellationToken) =>
         await context.Profiles
             .Where(profile => profile.UserId == userId)

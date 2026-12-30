@@ -37,11 +37,27 @@ public sealed class Profile : AggregateRoot
 
     public ProfileStats Stats { get; private set; } = null!;
 
-    public static Result<Profile> Create(ProfileDraft draft, DateTime utcNow) =>
-        new Profile(Guid.CreateVersion7(), draft, utcNow);
+    public ProfileModerationStatus ModerationStatus { get; private set; }
+
+    public bool IsHidden => ModerationStatus is ProfileModerationStatus.Hidden;
+
+    public static Result<Profile> Create(ProfileDraft draft, DateTime utcNow)
+    {
+        Profile profile = new(Guid.CreateVersion7(), draft, utcNow);
+        profile.RaiseUpdated();
+
+        return profile;
+    }
 
     public bool IsVisibleTo(Guid? requesterId) =>
         Visibility is ProfileVisibility.Public || requesterId == UserId;
+
+    public bool IsHiddenFrom(Guid? requesterId) => IsHidden && requesterId != UserId;
+
+    public bool NeedsRelationshipCheckFor(Guid? requesterId) =>
+        requesterId.HasValue && requesterId != UserId;
+
+    public void Republish() => RaiseUpdated();
 
     public Result UpdateDetails(ProfileDetails details)
     {
@@ -68,6 +84,10 @@ public sealed class Profile : AggregateRoot
 
     public void RefreshStats(ProfileStatsUpdate update, DateTime utcNow) => Stats.Apply(update, utcNow);
 
+    public void Hide() => Moderate(ProfileModerationStatus.Hidden);
+
+    public void Restore() => Moderate(ProfileModerationStatus.Visible);
+
     public void SetAvatar(Avatar avatar)
     {
         RaisePreviousAvatarReplacement();
@@ -86,6 +106,17 @@ public sealed class Profile : AggregateRoot
         Avatar = null;
     }
 
+    private void Moderate(ProfileModerationStatus status)
+    {
+        if (ModerationStatus == status)
+        {
+            return;
+        }
+
+        ModerationStatus = status;
+        RaiseUpdated();
+    }
+
     private void RaisePreviousAvatarReplacement()
     {
         if (Avatar is not null)
@@ -95,5 +126,5 @@ public sealed class Profile : AggregateRoot
     }
 
     private void RaiseUpdated() =>
-        Raise(new ProfileUpdatedDomainEvent(Id, UserId, DisplayName.Value, Slug.Value, Visibility.ToString()));
+        Raise(new ProfileUpdatedDomainEvent(Id, UserId, DisplayName.Value, Slug.Value, Visibility.ToString(), CountryCode?.Value));
 }

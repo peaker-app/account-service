@@ -67,6 +67,7 @@ internal sealed class RecordAscentCommandHandler(
         {
             existing.SyncPeak(values.Peak);
             existing.Sync(values.AscentDate, values.Visibility);
+            existing.Moderate(command.ModerationHidden);
 
             return await RefreshAsync(profile, ascents, cancellationToken);
         }
@@ -79,6 +80,7 @@ internal sealed class RecordAscentCommandHandler(
             return Result.Failure(record.Error);
         }
 
+        record.Value.Moderate(command.ModerationHidden);
         ascentRepository.Add(record.Value);
 
         return await RefreshAsync(profile, [.. ascents, record.Value], cancellationToken);

@@ -15,6 +15,8 @@ internal sealed class AscentRegisteredConsumer(
     AccountDbContext dbContext,
     IDateTimeProvider dateTimeProvider) : IConsumer<AscentRegistered>
 {
+    private const string HiddenStatus = "Hidden";
+
     public async Task Consume(ConsumeContext<AscentRegistered> context)
     {
         AscentRegistered message = context.Message;
@@ -49,7 +51,8 @@ internal sealed class AscentRegisteredConsumer(
         message.PeakName,
         message.PeakAltitudeM,
         message.AscentDate,
-        message.Visibility);
+        message.Visibility,
+        message.ModerationStatus == HiddenStatus);
 
     private Task<bool> IsAlreadyProcessedAsync(Guid messageId, CancellationToken cancellationToken) =>
         dbContext.Set<ProcessedMessage>().AnyAsync(message => message.MessageId == messageId, cancellationToken);

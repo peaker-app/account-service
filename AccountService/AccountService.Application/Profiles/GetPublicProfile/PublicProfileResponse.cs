@@ -9,4 +9,7 @@ public sealed record PublicProfileResponse(
     string? Bio,
     string? AvatarUrl,
     string? CountryCode,
-    ProfileStatsResponse Stats);
+    string Visibility,
+    ProfileStatsResponse? Stats,
+    bool BlockedByViewer = false,
+    string ModerationStatus = "Visible");

@@ -1,3 +1,4 @@
+using AccountService.Application.Profiles.GetPublicProfile;
 using Common.Application.Behaviors;
 using FluentValidation;
 using MediatR;
@@ -17,6 +18,7 @@ public static class DependencyInjection
         });
 
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly, includeInternalTypes: true);
+        services.AddScoped<PublicProfileComposer>();
 
         return services;
     }

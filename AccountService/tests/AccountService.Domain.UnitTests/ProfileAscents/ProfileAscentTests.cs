@@ -45,6 +45,14 @@ public sealed class ProfileAscentTests
     }
 
     [Fact]
+    public void Create_WithFollowersOnlyVisibility_IsNotPublic()
+    {
+        ProfileAscent ascent = ProfileAscentMother.Create(visibility: AscentVisibility.FollowersOnly);
+
+        ascent.IsPublic.Should().BeFalse();
+    }
+
+    [Fact]
     public void Sync_WithNewDateAndVisibility_ReplacesBoth()
     {
         ProfileAscent ascent = ProfileAscentMother.Create();

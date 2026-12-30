@@ -9,6 +9,8 @@ internal static class AscentEvents
 
     public const string Private = "Private";
 
+    public const string FollowersOnly = "FollowersOnly";
+
     public static AscentRegistered Registered(
         Guid userId,
         Guid ascentId,
@@ -34,8 +36,10 @@ internal static class AscentEvents
         Guid ascentId,
         Guid peakId,
         DateOnly ascentDate,
-        string visibility = Public) => new()
+        string visibility = Public,
+        string moderationStatus = "Visible") => new()
         {
+            ModerationStatus = moderationStatus,
             MessageId = Guid.CreateVersion7(),
             AscentId = ascentId,
             UserId = userId,

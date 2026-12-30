@@ -39,6 +39,21 @@ public static class ProfileErrors
     public static readonly Error AvatarUploadFailed =
         Error.Failure("Profile.AvatarUploadFailed", "No se pudo almacenar la imagen. Inténtalo de nuevo más tarde.");
 
+    public static readonly Error SearchQueryInvalid =
+        Error.Validation(
+            "Profile.SearchQueryInvalid",
+            $"La búsqueda debe tener entre {ProfileSearch.MinTermLength} y {ProfileSearch.MaxTermLength} caracteres.");
+
+    public static readonly Error CardsTooManyIds =
+        Error.Validation(
+            "Profile.CardsTooManyIds",
+            $"Se pueden pedir como mucho {ProfileSearch.MaxCardIds} tarjetas a la vez.");
+
+    public static readonly Error RelationshipDirectoryUnavailable =
+        Error.Unavailable(
+            "Profile.RelationshipDirectoryUnavailable",
+            "No se pudo consultar la relación entre los dos montañeros.");
+
     public static Error NotFound(Guid userId) =>
         Error.NotFound("Profile.NotFound", $"No existe el perfil del usuario {userId}.");
 

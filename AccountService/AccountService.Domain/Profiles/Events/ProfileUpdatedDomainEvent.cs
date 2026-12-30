@@ -7,4 +7,5 @@ public sealed record ProfileUpdatedDomainEvent(
     Guid UserId,
     string DisplayName,
     string Slug,
-    string Visibility) : IDomainEvent;
+    string Visibility,
+    string? CountryCode) : IDomainEvent;

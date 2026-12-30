@@ -39,6 +39,80 @@ public sealed class ProfileTests
     }
 
     [Fact]
+    public void Create_RaisesProfileUpdatedSoOtherServicesLearnTheNewProfile()
+    {
+        Profile profile = ProfileMother.Create();
+
+        profile.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<ProfileUpdatedDomainEvent>()
+            .Which.Visibility.Should().Be(nameof(ProfileVisibility.Public));
+    }
+
+    [Fact]
+    public void UpdateDetails_CarriesTheCountryInProfileUpdated()
+    {
+        Profile profile = ProfileMother.Create();
+        profile.ClearDomainEvents();
+
+        profile.UpdateDetails(ProfileMother.Details(countryCode: "ES"));
+
+        profile.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<ProfileUpdatedDomainEvent>()
+            .Which.CountryCode.Should().Be("ES");
+    }
+
+    [Fact]
+    public void Republish_WithoutCountry_CarriesNoCountry()
+    {
+        Profile profile = ProfileMother.Create();
+        profile.UpdateDetails(ProfileMother.Details(countryCode: null));
+        profile.ClearDomainEvents();
+
+        profile.Republish();
+
+        profile.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<ProfileUpdatedDomainEvent>()
+            .Which.CountryCode.Should().BeNull();
+    }
+
+    [Fact]
+    public void Republish_RaisesProfileUpdatedWithTheCurrentState()
+    {
+        Profile profile = ProfileMother.Create();
+        profile.UpdateDetails(ProfileMother.Details(visibility: ProfileVisibility.Private));
+        profile.ClearDomainEvents();
+
+        profile.Republish();
+
+        ProfileUpdatedDomainEvent republished = profile.DomainEvents.Should().ContainSingle()
+            .Which.Should().BeOfType<ProfileUpdatedDomainEvent>().Subject;
+        republished.Visibility.Should().Be(nameof(ProfileVisibility.Private));
+        republished.CountryCode.Should().Be("ES");
+    }
+
+    [Fact]
+    public void NeedsRelationshipCheckFor_AnotherUser_IsTrueEvenForAPublicProfile()
+    {
+        Profile profile = ProfileMother.Create();
+
+        profile.NeedsRelationshipCheckFor(Guid.CreateVersion7()).Should().BeTrue();
+    }
+
+    [Fact]
+    public void NeedsRelationshipCheckFor_Anonymous_IsFalse()
+    {
+        Profile profile = ProfileMother.Create();
+        profile.UpdateDetails(ProfileMother.Details(visibility: ProfileVisibility.Private));
+
+        profile.NeedsRelationshipCheckFor(null).Should().BeFalse();
+    }
+
+    [Fact]
+    public void NeedsRelationshipCheckFor_TheOwner_IsFalse()
+    {
+        Profile profile = ProfileMother.Create();
+
+        profile.NeedsRelationshipCheckFor(profile.UserId).Should().BeFalse();
+    }
+
+    [Fact]
     public void Create_SeedsDisplayNameAndSlugFromUsername()
     {
         Profile profile = ProfileMother.Create("Hiker_Ruben");
@@ -51,6 +125,7 @@ public sealed class ProfileTests
     public void UpdateDetails_WithValidData_AppliesChangesAndRaisesEvent()
     {
         Profile profile = ProfileMother.Create();
+        profile.ClearDomainEvents();
 
         Result result = profile.UpdateDetails(ProfileMother.Details(visibility: ProfileVisibility.Private));
 
@@ -63,6 +138,7 @@ public sealed class ProfileTests
     public void UpdateDetails_WithBioOverLimit_ReturnsBioTooLong()
     {
         Profile profile = ProfileMother.Create();
+        profile.ClearDomainEvents();
         string longBio = new('a', Profile.MaxBioLength + 1);
 
         Result result = profile.UpdateDetails(ProfileMother.Details(bio: longBio));
@@ -75,6 +151,7 @@ public sealed class ProfileTests
     public void ChangeSlug_ReplacesSlugAndRaisesEvent()
     {
         Profile profile = ProfileMother.Create();
+        profile.ClearDomainEvents();
         ProfileSlug newSlug = ProfileSlug.Create("ruben-fer").Value;
 
         profile.ChangeSlug(newSlug);
@@ -153,6 +230,7 @@ public sealed class ProfileTests
     public void RemoveAvatar_WithNoAvatar_DoesNothing()
     {
         Profile profile = ProfileMother.Create();
+        profile.ClearDomainEvents();
 
         profile.RemoveAvatar();
 

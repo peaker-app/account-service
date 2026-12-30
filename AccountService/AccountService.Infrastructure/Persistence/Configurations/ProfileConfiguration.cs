@@ -27,6 +27,8 @@ internal sealed class ProfileConfiguration : EntityConfiguration<Profile>
             .HasConversion(displayName => displayName.Value, value => DisplayName.Create(value).Value)
             .IsRequired();
 
+        builder.HasIndex(profile => profile.DisplayName).HasDatabaseName("ix_profiles_display_name");
+
         builder.Property(profile => profile.Slug)
             .HasColumnName("slug")
             .HasMaxLength(ProfileSlug.MaxLength)
@@ -46,6 +48,13 @@ internal sealed class ProfileConfiguration : EntityConfiguration<Profile>
             .HasColumnName("visibility")
             .HasMaxLength(20)
             .HasConversion<string>()
+            .IsRequired();
+
+        builder.Property(profile => profile.ModerationStatus)
+            .HasColumnName("moderation_status")
+            .HasMaxLength(20)
+            .HasConversion<string>()
+            .HasDefaultValue(ProfileModerationStatus.Visible)
             .IsRequired();
 
         ConfigureAvatar(builder);
