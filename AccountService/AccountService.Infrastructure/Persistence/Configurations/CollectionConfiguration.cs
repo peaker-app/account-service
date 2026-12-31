@@ -58,7 +58,7 @@ internal sealed class CollectionConfiguration : EntityConfiguration<Collection>
 
         builder.HasIndex(collection => new { collection.ProfileId, collection.Name })
             .IsUnique()
-            .HasDatabaseName("ux_collections_profile_name");
+            .HasDatabaseName(UniqueIndexConcurrencyInterceptor.CollectionNameIndex);
     }
 
     private static void ConfigurePeaks(EntityTypeBuilder<Collection> builder)

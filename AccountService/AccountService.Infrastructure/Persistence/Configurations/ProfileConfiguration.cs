@@ -35,7 +35,9 @@ internal sealed class ProfileConfiguration : EntityConfiguration<Profile>
             .HasConversion(slug => slug.Value, value => ProfileSlug.Create(value).Value)
             .IsRequired();
 
-        builder.HasIndex(profile => profile.Slug).IsUnique().HasDatabaseName("ux_profiles_slug");
+        builder.HasIndex(profile => profile.Slug)
+            .IsUnique()
+            .HasDatabaseName(UniqueIndexConcurrencyInterceptor.ProfileSlugIndex);
 
         builder.Property(profile => profile.Bio).HasColumnName("bio").HasMaxLength(Profile.MaxBioLength);
 
