@@ -154,6 +154,66 @@ public sealed class AscentStatsConsumerTests(AccountServiceApiFactory factory)
     }
 
     [Fact]
+    public async Task Consume_AscentDeletedBeforeItsRegistration_LeavesNoAscentBehind()
+    {
+        Guid userId = await SeededProfileAsync();
+        Guid peakId = Guid.CreateVersion7();
+        AscentRegistered late = AscentEvents.Registered(userId, Guid.CreateVersion7(), peakId, 3404);
+        AscentDeleted deletion = AscentEvents.Deleted(userId, late.AscentId, peakId);
+
+        await _factory.PublishAsync(deletion);
+        await _factory.WaitForConsumptionAsync(deletion.MessageId);
+        await _factory.PublishAsync(late);
+        await _factory.WaitForConsumptionAsync(late.MessageId);
+
+        ProfileStats? stats = await _factory.WaitForStatsAsync(userId, _ => true);
+        stats!.Overall.Should().Be(ProfileStatsSnapshot.Empty);
+        (await _factory.CountProjectedAscentsAsync(late.AscentId)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Consume_AscentTurnedPrivateBeforeItsRegistration_NeverCountsAsPublic()
+    {
+        Guid userId = await SeededProfileAsync();
+        Guid peakId = Guid.CreateVersion7();
+        AscentRegistered late = AscentEvents.Registered(userId, Guid.CreateVersion7(), peakId, 3404);
+        AscentUpdated edit = AscentEvents.Updated(
+            userId, late.AscentId, peakId, new DateOnly(2025, 7, 14), AscentEvents.Private);
+
+        await _factory.PublishAsync(edit);
+        await _factory.WaitForConsumptionAsync(edit.MessageId);
+        await _factory.PublishAsync(late);
+        await _factory.WaitForConsumptionAsync(late.MessageId);
+
+        ProfileStats? stats = await _factory.WaitForStatsAsync(userId, _ => true);
+        stats!.Overall.TotalAscents.Should().Be(1);
+        stats.Public.Should().Be(ProfileStatsSnapshot.Empty);
+    }
+
+    [Fact]
+    public async Task Consume_AnEditOlderThanTheLastOne_IsIgnored()
+    {
+        Guid userId = await SeededProfileAsync();
+        Guid peakId = Guid.CreateVersion7();
+        Guid ascentId = Guid.CreateVersion7();
+        DateOnly date = new(2025, 7, 14);
+        AscentRegistered registration = AscentEvents.Registered(userId, ascentId, peakId, 3404);
+        AscentUpdated stale = AscentEvents.Updated(userId, ascentId, peakId, date);
+        AscentUpdated latest = AscentEvents.Updated(userId, ascentId, peakId, date, AscentEvents.Private);
+
+        foreach (AscentUpdated edit in new[] { latest, stale })
+        {
+            await _factory.PublishAsync(registration);
+            await _factory.WaitForConsumptionAsync(registration.MessageId);
+            await _factory.PublishAsync(edit);
+            await _factory.WaitForConsumptionAsync(edit.MessageId);
+        }
+
+        ProfileStats? stats = await _factory.WaitForStatsAsync(userId, _ => true);
+        stats!.Public.Should().Be(ProfileStatsSnapshot.Empty);
+    }
+
+    [Fact]
     public async Task Consume_PeakRenamed_RefreshesTheHighestPeakName()
     {
         Guid userId = await SeededProfileAsync();

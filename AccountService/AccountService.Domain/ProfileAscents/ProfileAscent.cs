@@ -30,6 +30,8 @@ public sealed class ProfileAscent : AggregateRoot
 
     public bool IsModerationHidden { get; private set; }
 
+    public DateTime LastEventAtUtc { get; private set; }
+
     public bool IsPublic => Visibility is AscentVisibility.Public && !IsModerationHidden;
 
     public static Result<ProfileAscent> Create(ProfileAscentDraft draft)
@@ -44,13 +46,31 @@ public sealed class ProfileAscent : AggregateRoot
             : new ProfileAscent(Guid.CreateVersion7(), draft);
     }
 
-    public void Sync(DateOnly ascentDate, AscentVisibility visibility)
+    public void ApplyRegistration(PeakSnapshot peak, ProfileAscentChange change)
     {
-        AscentDate = ascentDate;
-        Visibility = visibility;
+        if (IsStale(change))
+        {
+            return;
+        }
+
+        SyncPeak(peak);
+        Apply(change);
+    }
+
+    public void Apply(ProfileAscentChange change)
+    {
+        if (IsStale(change))
+        {
+            return;
+        }
+
+        AscentDate = change.AscentDate;
+        Visibility = change.Visibility;
+        IsModerationHidden = change.IsModerationHidden;
+        LastEventAtUtc = change.OccurredAtUtc;
     }
 
     public void SyncPeak(PeakSnapshot peak) => Peak = peak;
 
-    public void Moderate(bool hidden) => IsModerationHidden = hidden;
+    private bool IsStale(ProfileAscentChange change) => change.OccurredAtUtc < LastEventAtUtc;
 }

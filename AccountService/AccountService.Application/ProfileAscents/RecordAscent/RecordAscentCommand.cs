@@ -10,4 +10,5 @@ public sealed record RecordAscentCommand(
     int PeakAltitudeMeters,
     DateOnly AscentDate,
     string Visibility,
+    DateTime OccurredAtUtc,
     bool ModerationHidden = false) : ICommand;

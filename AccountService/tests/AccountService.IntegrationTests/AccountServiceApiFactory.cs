@@ -10,6 +10,7 @@ using AccountService.Infrastructure.Persistence;
 using Common.Application.Abstractions;
 using Common.Contracts.Users;
 using Common.Domain.Results;
+using Common.Infrastructure.Persistence.Idempotency;
 using Common.Infrastructure.Persistence.Outbox;
 using MassTransit;
 using MediatR;
@@ -152,6 +153,29 @@ public sealed class AccountServiceApiFactory : WebApplicationFactory<Program>, I
         }
 
         return await ReadStatsAsync(userId);
+    }
+
+    public async Task WaitForConsumptionAsync(Guid messageId)
+    {
+        for (int attempt = 0; attempt < 100; attempt++)
+        {
+            if (await IsConsumedAsync(messageId))
+            {
+                return;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(200));
+        }
+
+        throw new TimeoutException($"El mensaje {messageId} no se consumió a tiempo.");
+    }
+
+    private async Task<bool> IsConsumedAsync(Guid messageId)
+    {
+        await using AsyncServiceScope scope = Services.CreateAsyncScope();
+        AccountDbContext context = scope.ServiceProvider.GetRequiredService<AccountDbContext>();
+
+        return await context.Set<ProcessedMessage>().AnyAsync(message => message.MessageId == messageId);
     }
 
     public async Task<int> CountProjectedAscentsAsync(Guid ascentId)

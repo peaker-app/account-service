@@ -33,6 +33,7 @@ internal sealed class AscentUpdatedConsumer(
                 message.AscentId,
                 message.AscentDate,
                 message.Visibility,
+                message.OccurredAtUtc,
                 message.ModerationStatus == HiddenStatus),
             cancellationToken);
 

@@ -87,6 +87,10 @@ namespace AccountService.Infrastructure.Persistence.Migrations
                         .HasColumnType("tinyint(1)")
                         .HasColumnName("moderation_hidden");
 
+                    b.Property<DateTime>("LastEventAtUtc")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("last_event_at_utc");
+
                     b.Property<Guid>("ProfileId")
                         .HasColumnType("char(36)")
                         .HasColumnName("profile_id");
@@ -111,6 +115,46 @@ namespace AccountService.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_profile_ascents_profile");
 
                     b.ToTable("profile_ascents", (string)null);
+                });
+
+            modelBuilder.Entity("AccountService.Domain.ProfileAscents.UnprojectedAscent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)")
+                        .HasColumnName("ascent_id");
+
+                    b.Property<DateTime?>("AscentDate")
+                        .HasColumnType("date")
+                        .HasColumnName("ascent_date");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<bool>("IsModerationHidden")
+                        .HasColumnType("tinyint(1)")
+                        .HasColumnName("moderation_hidden");
+
+                    b.Property<DateTime>("LastEventAtUtc")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("last_event_at_utc");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime(6)")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<string>("Visibility")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("visibility");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("unprojected_ascents", (string)null);
                 });
 
             modelBuilder.Entity("AccountService.Domain.Profiles.Profile", b =>

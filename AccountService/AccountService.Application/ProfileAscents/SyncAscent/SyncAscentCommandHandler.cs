@@ -1,6 +1,5 @@
 using AccountService.Domain.ProfileAscents;
 using AccountService.Domain.Profiles;
-using Common.Application.Abstractions;
 using Common.Application.Messaging;
 using Common.Domain.Results;
 
@@ -9,18 +8,10 @@ namespace AccountService.Application.ProfileAscents.SyncAscent;
 internal sealed class SyncAscentCommandHandler(
     IProfileRepository profileRepository,
     IProfileAscentRepository ascentRepository,
-    IUnitOfWork unitOfWork,
-    IDateTimeProvider dateTimeProvider) : ICommandHandler<SyncAscentCommand>
+    AscentProjection projection) : ICommandHandler<SyncAscentCommand>
 {
     public async Task<Result> Handle(SyncAscentCommand command, CancellationToken cancellationToken)
     {
-        ProfileAscent? record = await ascentRepository.GetByAscentIdAsync(command.AscentId, cancellationToken);
-
-        if (record is null)
-        {
-            return Result.Success();
-        }
-
         Result<AscentVisibility> visibility = AscentVisibilities.Parse(command.Visibility);
 
         if (visibility.IsFailure)
@@ -28,28 +19,43 @@ internal sealed class SyncAscentCommandHandler(
             return Result.Failure(visibility.Error);
         }
 
+        ProfileAscentChange change = new(
+            command.AscentDate, visibility.Value, command.ModerationHidden, command.OccurredAtUtc);
+
+        ProfileAscent? record = await ascentRepository.GetByAscentIdAsync(command.AscentId, cancellationToken);
         Profile? profile = await profileRepository.GetByUserIdAsync(command.UserId, cancellationToken);
 
         if (profile is null)
         {
-            return Result.Failure(ProfileErrors.NotFound(command.UserId));
+            return record is null ? Result.Success() : Result.Failure(ProfileErrors.NotFound(command.UserId));
         }
 
-        record.Sync(command.AscentDate, visibility.Value);
-        record.Moderate(command.ModerationHidden);
-
-        await RefreshAsync(profile, cancellationToken);
+        await (record is null
+            ? RememberAsync(profile, command.AscentId, change, cancellationToken)
+            : ApplyAsync(profile, record, change, cancellationToken));
 
         return Result.Success();
     }
 
-    private async Task RefreshAsync(Profile profile, CancellationToken cancellationToken)
+    private async Task ApplyAsync(
+        Profile profile,
+        ProfileAscent record,
+        ProfileAscentChange change,
+        CancellationToken cancellationToken)
     {
-        IReadOnlyCollection<ProfileAscent> ascents =
-            await ascentRepository.GetByProfileAsync(profile.Id, cancellationToken);
+        record.Apply(change);
 
-        profile.RefreshStats(ProfileStatsCalculator.Calculate(ascents), dateTimeProvider.UtcNow);
+        await projection.SaveAsync(
+            profile, await ascentRepository.GetByProfileAsync(profile.Id, cancellationToken), cancellationToken);
+    }
 
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+    private async Task RememberAsync(
+        Profile profile,
+        Guid ascentId,
+        ProfileAscentChange change,
+        CancellationToken cancellationToken)
+    {
+        await projection.RememberAsync(ascentId, known => known.Apply(change), cancellationToken);
+        await projection.ReconcileAsync(profile, ascentId, cancellationToken);
     }
 }

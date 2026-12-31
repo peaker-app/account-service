@@ -1,6 +1,5 @@
 using AccountService.Domain.ProfileAscents;
 using AccountService.Domain.Profiles;
-using Common.Application.Abstractions;
 using Common.Application.Messaging;
 using Common.Domain.Results;
 using Microsoft.Extensions.Logging;
@@ -10,8 +9,7 @@ namespace AccountService.Application.ProfileAscents.RecordAscent;
 internal sealed class RecordAscentCommandHandler(
     IProfileRepository profileRepository,
     IProfileAscentRepository ascentRepository,
-    IUnitOfWork unitOfWork,
-    IDateTimeProvider dateTimeProvider,
+    AscentProjection projection,
     ILogger<RecordAscentCommandHandler> logger) : ICommandHandler<RecordAscentCommand>
 {
     public async Task<Result> Handle(RecordAscentCommand command, CancellationToken cancellationToken)
@@ -49,7 +47,8 @@ internal sealed class RecordAscentCommandHandler(
 
         return visibility.IsFailure
             ? visibility.Error
-            : new ProfileAscentValues(peak.Value, command.AscentDate, visibility.Value);
+            : new ProfileAscentValues(peak.Value, new ProfileAscentChange(
+                command.AscentDate, visibility.Value, command.ModerationHidden, command.OccurredAtUtc));
     }
 
     private async Task<Result> ProjectAsync(
@@ -63,40 +62,36 @@ internal sealed class RecordAscentCommandHandler(
 
         ProfileAscent? existing = ascents.FirstOrDefault(ascent => ascent.AscentId == command.AscentId);
 
-        if (existing is not null)
-        {
-            existing.SyncPeak(values.Peak);
-            existing.Sync(values.AscentDate, values.Visibility);
-            existing.Moderate(command.ModerationHidden);
-
-            return await RefreshAsync(profile, ascents, cancellationToken);
-        }
-
-        Result<ProfileAscent> record = ProfileAscent.Create(new ProfileAscentDraft(
-            profile.Id, command.AscentId, values.Peak, values.AscentDate, values.Visibility));
+        Result<ProfileAscent> record = existing is null
+            ? AddRecord(new ProfileAscentDraft(
+                profile.Id, command.AscentId, values.Peak, values.Change.AscentDate, values.Change.Visibility))
+            : existing;
 
         if (record.IsFailure)
         {
             return Result.Failure(record.Error);
         }
 
-        record.Value.Moderate(command.ModerationHidden);
-        ascentRepository.Add(record.Value);
+        record.Value.ApplyRegistration(values.Peak, values.Change);
 
-        return await RefreshAsync(profile, [.. ascents, record.Value], cancellationToken);
-    }
-
-    private async Task<Result> RefreshAsync(
-        Profile profile,
-        IReadOnlyCollection<ProfileAscent> ascents,
-        CancellationToken cancellationToken)
-    {
-        profile.RefreshStats(ProfileStatsCalculator.Calculate(ascents), dateTimeProvider.UtcNow);
-
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        await projection.SaveAsync(
+            profile, existing is null ? [.. ascents, record.Value] : ascents, cancellationToken);
+        await projection.ReconcileAsync(profile, command.AscentId, cancellationToken);
 
         return Result.Success();
     }
 
-    private sealed record ProfileAscentValues(PeakSnapshot Peak, DateOnly AscentDate, AscentVisibility Visibility);
+    private Result<ProfileAscent> AddRecord(ProfileAscentDraft draft)
+    {
+        Result<ProfileAscent> record = ProfileAscent.Create(draft);
+
+        if (record.IsSuccess)
+        {
+            ascentRepository.Add(record.Value);
+        }
+
+        return record;
+    }
+
+    private sealed record ProfileAscentValues(PeakSnapshot Peak, ProfileAscentChange Change);
 }

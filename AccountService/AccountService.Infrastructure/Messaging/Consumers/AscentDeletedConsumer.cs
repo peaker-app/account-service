@@ -26,7 +26,7 @@ internal sealed class AscentDeletedConsumer(
         }
 
         Result result = await sender.Send(
-            new RemoveAscentCommand(message.UserId, message.AscentId), cancellationToken);
+            new RemoveAscentCommand(message.UserId, message.AscentId, message.OccurredAtUtc), cancellationToken);
 
         if (result.IsFailure)
         {

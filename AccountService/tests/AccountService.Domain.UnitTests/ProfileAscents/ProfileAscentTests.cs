@@ -8,6 +8,8 @@ namespace AccountService.Domain.UnitTests.ProfileAscents;
 
 public sealed class ProfileAscentTests
 {
+    private static readonly DateTime Now = new(2026, 7, 23, 10, 0, 0, DateTimeKind.Utc);
+
     [Fact]
     public void Create_WithValidDraft_ReturnsProfileAscent()
     {
@@ -53,14 +55,44 @@ public sealed class ProfileAscentTests
     }
 
     [Fact]
-    public void Sync_WithNewDateAndVisibility_ReplacesBoth()
+    public void Apply_WithNewDateAndVisibility_ReplacesBoth()
     {
         ProfileAscent ascent = ProfileAscentMother.Create();
         DateOnly newDate = new(2026, 3, 1);
 
-        ascent.Sync(newDate, AscentVisibility.Private);
+        ascent.Apply(new ProfileAscentChange(newDate, AscentVisibility.Private, false, Now));
 
         ascent.Should().BeEquivalentTo(new { AscentDate = newDate, Visibility = AscentVisibility.Private });
+    }
+
+    [Fact]
+    public void Apply_WithAChangeOlderThanTheLastOne_KeepsTheNewest()
+    {
+        ProfileAscent ascent = ProfileAscentMother.Create();
+        ascent.Apply(new ProfileAscentChange(new DateOnly(2026, 3, 1), AscentVisibility.Private, false, Now));
+
+        ascent.Apply(new ProfileAscentChange(
+            new DateOnly(2026, 2, 1), AscentVisibility.Public, false, Now.AddMinutes(-1)));
+
+        ascent.Should().BeEquivalentTo(new
+        {
+            AscentDate = new DateOnly(2026, 3, 1),
+            Visibility = AscentVisibility.Private
+        });
+    }
+
+    [Fact]
+    public void ApplyRegistration_OlderThanTheLastChange_KeepsThePeakToo()
+    {
+        ProfileAscent ascent = ProfileAscentMother.Create();
+        PeakSnapshot current = ascent.Peak;
+        ascent.Apply(new ProfileAscentChange(new DateOnly(2026, 3, 1), AscentVisibility.Private, false, Now));
+
+        ascent.ApplyRegistration(
+            ProfileAscentMother.Peak(ProfileAscentMother.AnetoId, "Obsoleto", 1),
+            new ProfileAscentChange(new DateOnly(2026, 2, 1), AscentVisibility.Public, false, Now.AddMinutes(-1)));
+
+        ascent.Should().BeEquivalentTo(new { Peak = current, Visibility = AscentVisibility.Private });
     }
 
     [Fact]

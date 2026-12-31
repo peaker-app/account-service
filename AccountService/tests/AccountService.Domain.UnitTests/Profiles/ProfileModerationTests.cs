@@ -52,7 +52,7 @@ public sealed class ProfileModerationTests
         ProfileAscent hidden = ProfileAscentMother.Create(ProfileAscentMother.MontBlanc);
         ProfileAscent visible = ProfileAscentMother.Create(ProfileAscentMother.Aneto);
 
-        hidden.Moderate(hidden: true);
+        hidden.Apply(ModerationOf(hidden, isHidden: true));
         ProfileStatsUpdate stats = ProfileStatsCalculator.Calculate([hidden, visible]);
 
         hidden.IsPublic.Should().BeFalse();
@@ -65,12 +65,15 @@ public sealed class ProfileModerationTests
     public void AModeratedAscent_CountsAgainWhenRestored()
     {
         ProfileAscent ascent = ProfileAscentMother.Create();
-        ascent.Moderate(hidden: true);
+        ascent.Apply(ModerationOf(ascent, isHidden: true));
 
-        ascent.Moderate(hidden: false);
+        ascent.Apply(ModerationOf(ascent, isHidden: false));
 
         ascent.IsPublic.Should().BeTrue();
     }
+
+    private static ProfileAscentChange ModerationOf(ProfileAscent ascent, bool isHidden) =>
+        new(ascent.AscentDate, ascent.Visibility, isHidden, new DateTime(2026, 7, 23, 10, 0, 0, DateTimeKind.Utc));
 
     private static Profile Fresh()
     {
