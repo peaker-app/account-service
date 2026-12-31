@@ -52,6 +52,7 @@ internal sealed class AscentRegisteredConsumer(
         message.PeakAltitudeM,
         message.AscentDate,
         message.Visibility,
+        message.OccurredAtUtc,
         message.ModerationStatus == HiddenStatus);
 
     private Task<bool> IsAlreadyProcessedAsync(Guid messageId, CancellationToken cancellationToken) =>

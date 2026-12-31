@@ -41,7 +41,8 @@ public static class DependencyInjection
             bus.AddConsumer<AscentUpdatedConsumer>();
             bus.AddConsumer<AscentDeletedConsumer>();
             bus.AddConsumer<PeakRenamedConsumer>();
-            bus.AddTemporaryConsumer<PeakUpdatedConsumer>();
+            bus.AddConsumer<PeakUpdatedConsumer>();
+            bus.AddTemporaryConsumer<PeakCacheEvictionConsumer>();
             bus.AddConsumer<ContentHiddenConsumer>();
             bus.AddConsumer<ContentRestoredConsumer>();
         }));
@@ -84,6 +85,7 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<AccountDbContext>());
         services.AddScoped<IProfileRepository, ProfileRepository>();
         services.AddScoped<IProfileAscentRepository, ProfileAscentRepository>();
+        services.AddScoped<IUnprojectedAscentRepository, UnprojectedAscentRepository>();
         services.AddScoped<ICollectionRepository, CollectionRepository>();
         services.AddScoped<ICollectionReader, CollectionReader>();
         services.AddScoped<IProfileSearchReader, ProfileSearchReader>();

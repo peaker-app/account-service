@@ -1,3 +1,4 @@
+using AccountService.Application.ProfileAscents;
 using AccountService.Application.ProfileAscents.SyncAscent;
 using AccountService.Application.UnitTests.TestData;
 using AccountService.Domain.ProfileAscents;
@@ -17,6 +18,8 @@ public sealed class SyncAscentCommandHandlerTests
 
     private readonly IProfileRepository _profileRepository = Substitute.For<IProfileRepository>();
     private readonly IProfileAscentRepository _ascentRepository = Substitute.For<IProfileAscentRepository>();
+    private readonly IUnprojectedAscentRepository _unprojectedRepository =
+        Substitute.For<IUnprojectedAscentRepository>();
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly IDateTimeProvider _dateTimeProvider = Substitute.For<IDateTimeProvider>();
     private readonly SyncAscentCommandHandler _handler;
@@ -31,7 +34,9 @@ public sealed class SyncAscentCommandHandlerTests
         _ascentRepository.GetByAscentIdAsync(_record.AscentId, Arg.Any<CancellationToken>()).Returns(_record);
         _ascentRepository.GetByProfileAsync(_profile.Id, Arg.Any<CancellationToken>()).Returns([_record]);
         _handler = new SyncAscentCommandHandler(
-            _profileRepository, _ascentRepository, _unitOfWork, _dateTimeProvider);
+            _profileRepository,
+            _ascentRepository,
+            new AscentProjection(_ascentRepository, _unprojectedRepository, _unitOfWork, _dateTimeProvider));
     }
 
     [Fact]
@@ -54,17 +59,63 @@ public sealed class SyncAscentCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_WhenTheRecordIsMissing_IsIdempotentAndDoesNotSave()
+    public async Task Handle_WhenTheRecordIsMissing_RemembersTheEdit()
     {
-        _ascentRepository.GetByAscentIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        SyncAscentCommand command = Command(nameof(AscentVisibility.Private)) with { AscentId = Guid.CreateVersion7() };
+
+        Result result = await _handler.Handle(command, CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        _unprojectedRepository.Received(1).Add(Arg.Is<UnprojectedAscent>(known =>
+            known!.Id == command.AscentId && known.Visibility == AscentVisibility.Private));
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheRecordAppearsWhileRemembering_AppliesTheEditToIt()
+    {
+        UnprojectedAscent known = UnprojectedAscent.For(_record.AscentId);
+        _unprojectedRepository.GetAsync(_record.AscentId, Arg.Any<CancellationToken>()).Returns(known);
+        _ascentRepository.GetByAscentIdAsync(_record.AscentId, Arg.Any<CancellationToken>())
             .Returns((ProfileAscent?)null);
 
+        await _handler.Handle(Command(), CancellationToken.None);
+
+        _record.AscentDate.Should().Be(NewDate);
+        _unprojectedRepository.Received(1).Remove(known);
+    }
+
+    [Fact]
+    public async Task Handle_WithAnEventOlderThanTheLastOne_IgnoresIt()
+    {
+        await _handler.Handle(Command(nameof(AscentVisibility.Private)), CancellationToken.None);
+
+        await _handler.Handle(
+            Command() with { OccurredAtUtc = ProfileFactory.Now.AddMinutes(-1) }, CancellationToken.None);
+
+        _record.Visibility.Should().Be(AscentVisibility.Private);
+    }
+
+    [Fact]
+    public async Task Handle_WithoutProfileNorRecord_DoesNotSave()
+    {
+        _profileRepository.GetByUserIdAsync(UserId, Arg.Any<CancellationToken>()).Returns((Profile?)null);
+
         Result result = await _handler.Handle(
-            new SyncAscentCommand(UserId, Guid.CreateVersion7(), NewDate, nameof(AscentVisibility.Public)),
-            CancellationToken.None);
+            Command() with { AscentId = Guid.CreateVersion7() }, CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_WithoutProfileButWithRecord_ReturnsNotFound()
+    {
+        _profileRepository.GetByUserIdAsync(UserId, Arg.Any<CancellationToken>()).Returns((Profile?)null);
+
+        Result result = await _handler.Handle(Command(), CancellationToken.None);
+
+        result.Error.Should().Be(ProfileErrors.NotFound(UserId));
     }
 
     [Fact]
@@ -76,5 +127,5 @@ public sealed class SyncAscentCommandHandlerTests
     }
 
     private SyncAscentCommand Command(string visibility = nameof(AscentVisibility.Public)) =>
-        new(UserId, _record.AscentId, NewDate, visibility);
+        new(UserId, _record.AscentId, NewDate, visibility, ProfileFactory.Now);
 }

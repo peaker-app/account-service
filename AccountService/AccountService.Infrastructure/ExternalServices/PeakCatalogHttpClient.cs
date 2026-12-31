@@ -5,6 +5,7 @@ using AccountService.Application.Abstractions;
 using AccountService.Domain.Collections;
 using Common.Domain.Results;
 using Microsoft.Extensions.Logging;
+using Polly;
 
 namespace AccountService.Infrastructure.ExternalServices;
 
@@ -25,7 +26,7 @@ internal sealed class PeakCatalogHttpClient(HttpClient httpClient, ILogger<PeakC
                 ? Result.Failure<CollectionPeakSnapshot>(CollectionErrors.PeakNotFound(peakId))
                 : await ReadSnapshotAsync(response, peakId, cancellationToken);
         }
-        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or ExecutionRejectedException)
         {
             logger.LogWarning(exception, "The peak catalog is unreachable while resolving {PeakId}", peakId);
 

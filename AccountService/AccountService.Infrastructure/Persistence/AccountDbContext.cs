@@ -15,6 +15,8 @@ public sealed class AccountDbContext(DbContextOptions<AccountDbContext> options)
 
     public DbSet<ProfileAscent> ProfileAscents => Set<ProfileAscent>();
 
+    public DbSet<UnprojectedAscent> UnprojectedAscents => Set<UnprojectedAscent>();
+
     public DbSet<Collection> Collections => Set<Collection>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

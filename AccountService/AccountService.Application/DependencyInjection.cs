@@ -1,3 +1,4 @@
+using AccountService.Application.ProfileAscents;
 using AccountService.Application.Profiles.GetPublicProfile;
 using Common.Application.Behaviors;
 using FluentValidation;
@@ -19,6 +20,7 @@ public static class DependencyInjection
 
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly, includeInternalTypes: true);
         services.AddScoped<PublicProfileComposer>();
+        services.AddScoped<AscentProjection>();
 
         return services;
     }

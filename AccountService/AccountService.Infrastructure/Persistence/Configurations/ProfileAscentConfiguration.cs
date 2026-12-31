@@ -37,6 +37,10 @@ internal sealed class ProfileAscentConfiguration : EntityConfiguration<ProfileAs
         builder.Property(ascent => ascent.IsModerationHidden)
             .HasColumnName("moderation_hidden")
             .IsRequired();
+
+        builder.Property(ascent => ascent.LastEventAtUtc)
+            .HasColumnName("last_event_at_utc")
+            .IsRequired();
     }
 
     private static void ConfigureRelationships(EntityTypeBuilder<ProfileAscent> builder)

@@ -5,6 +5,7 @@ using AccountService.Application.Abstractions;
 using AccountService.Domain.Profiles;
 using Common.Domain.Results;
 using Microsoft.Extensions.Logging;
+using Polly;
 
 namespace AccountService.Infrastructure.ExternalServices;
 
@@ -63,5 +64,5 @@ internal sealed class SocialRelationshipHttpClient(
     }
 
     private static bool IsUnavailable(Exception exception) =>
-        exception is HttpRequestException or TaskCanceledException or JsonException;
+        exception is HttpRequestException or TaskCanceledException or ExecutionRejectedException or JsonException;
 }

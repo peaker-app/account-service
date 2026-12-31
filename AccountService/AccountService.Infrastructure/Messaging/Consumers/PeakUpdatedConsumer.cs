@@ -1,6 +1,5 @@
 using AccountService.Application.Collections.SyncCollectionPeak;
 using AccountService.Application.ProfileAscents.SyncPeakName;
-using AccountService.Infrastructure.ExternalServices;
 using AccountService.Infrastructure.Persistence;
 using Common.Application.Abstractions;
 using Common.Contracts.Peaks;
@@ -9,22 +8,18 @@ using Common.Infrastructure.Persistence.Idempotency;
 using MassTransit;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Memory;
 
 namespace AccountService.Infrastructure.Messaging.Consumers;
 
 internal sealed class PeakUpdatedConsumer(
     ISender sender,
     AccountDbContext dbContext,
-    IDateTimeProvider dateTimeProvider,
-    IMemoryCache cache) : IConsumer<PeakUpdated>
+    IDateTimeProvider dateTimeProvider) : IConsumer<PeakUpdated>
 {
     public async Task Consume(ConsumeContext<PeakUpdated> context)
     {
         PeakUpdated message = context.Message;
         CancellationToken cancellationToken = context.CancellationToken;
-
-        CachingPeakCatalog.Evict(cache, message.PeakId);
 
         if (await IsAlreadyProcessedAsync(message.MessageId, cancellationToken))
         {

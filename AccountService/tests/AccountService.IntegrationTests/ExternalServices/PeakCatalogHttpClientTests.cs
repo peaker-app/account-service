@@ -5,6 +5,7 @@ using AccountService.IntegrationTests.Fakes;
 using Common.Domain.Results;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Polly.CircuitBreaker;
 using Xunit;
 
 namespace AccountService.IntegrationTests.ExternalServices;
@@ -59,6 +60,16 @@ public sealed class PeakCatalogHttpClientTests
     public async Task GetSnapshotAsync_WhenTheRequestTimesOut_ReturnsPeakCatalogUnavailable()
     {
         using StubHttpMessageHandler handler = StubHttpMessageHandler.Failing(new TaskCanceledException("timeout"));
+
+        Result<CollectionPeakSnapshot> result = await SendAsync(handler);
+
+        result.Error.Should().Be(CollectionErrors.PeakCatalogUnavailable);
+    }
+
+    [Fact]
+    public async Task GetSnapshotAsync_WhenTheCircuitIsOpen_ReturnsPeakCatalogUnavailable()
+    {
+        using StubHttpMessageHandler handler = StubHttpMessageHandler.Failing(new BrokenCircuitException());
 
         Result<CollectionPeakSnapshot> result = await SendAsync(handler);
 
