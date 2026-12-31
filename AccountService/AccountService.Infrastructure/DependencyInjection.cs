@@ -56,6 +56,7 @@ public static class DependencyInjection
         services.AddSingleton<IDateTimeProvider, DateTimeProvider>();
         services.AddSingleton<AuditableEntityInterceptor>();
         services.AddSingleton<ConcurrencyConflictInterceptor>();
+        services.AddSingleton<UniqueIndexConcurrencyInterceptor>();
         services.AddCommonOutbox<AccountDbContext>(configuration);
 
         services.AddAccountDbContext();
@@ -68,7 +69,8 @@ public static class DependencyInjection
             .AddInterceptors(
                 provider.GetRequiredService<AuditableEntityInterceptor>(),
                 provider.GetRequiredService<OutboxInterceptor>(),
-                provider.GetRequiredService<ConcurrencyConflictInterceptor>()));
+                provider.GetRequiredService<ConcurrencyConflictInterceptor>(),
+                provider.GetRequiredService<UniqueIndexConcurrencyInterceptor>()));
 
     private static string ResolveConnectionString(IServiceProvider provider)
     {
